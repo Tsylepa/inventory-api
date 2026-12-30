@@ -1,0 +1,6 @@
+dist/
+data/
+drizzle/
+.scratch/
+CLAUDE.md
+docs/agents/
