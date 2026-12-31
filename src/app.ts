@@ -6,6 +6,7 @@ import type { Database } from './db/client.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 import { createHealthRouter } from './health/router.js';
 import { createInvitationRouter } from './invitations/router.js';
+import { createUserRouter } from './users/router.js';
 
 export function createApp(
   db: Database,
@@ -24,6 +25,7 @@ export function createApp(
   app.use(requireSession(db));
   app.use(createSessionRouter(db, { cookieSecure }));
   app.use(createInvitationRouter(db, { registrationPageUrl }));
+  app.use(createUserRouter(db));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

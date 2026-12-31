@@ -14,6 +14,7 @@ export const users = sqliteTable(
     username: text().notNull().unique(),
     passwordHash: text('password_hash').notNull(),
     role: text({ enum: ['administrator', 'employee'] }).notNull(),
+    disabled: integer({ mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     check(

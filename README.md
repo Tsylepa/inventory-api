@@ -68,6 +68,18 @@ curl -i -c employee.txt -H 'Content-Type: application/json' \
   -d '{"code":"<code>","username":"worker","password":"<new password>"}' http://localhost:3000/register
 ```
 
+### Controlling access
+
+The administrator lists all users, and disables an employee who should no longer have access:
+
+```sh
+curl -i -b cookies.txt http://localhost:3000/users
+curl -i -b cookies.txt -X POST http://localhost:3000/users/<id>/disable
+curl -i -b cookies.txt -X POST http://localhost:3000/users/<id>/enable
+```
+
+Disabling ends all of the employee's sessions at once and stops them from logging in, but keeps their record. Once enabled, they can log in again with the same password. The administrator cannot be disabled.
+
 ## Configuration
 
 Set through environment variables or `.env`. The server refuses to start if a value is invalid.

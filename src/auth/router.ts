@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import express, { type Response, Router } from 'express';
 import type { Database } from '../db/client.js';
 import { users } from '../db/schema.js';
@@ -39,14 +39,15 @@ export function createLoginRouter(
       respondBlocked(res);
       return;
     }
-    if (!user) {
+    const token =
+      user && createSessionIfEnabled(db, user.id, readSessionCookie(req));
+    if (!token) {
       throttle.recordFailure(username);
       res.status(401).json({ error: 'Invalid username or password' });
       return;
     }
 
     throttle.reset(username);
-    const token = createSession(db, user.id, readSessionCookie(req));
     setSessionCookie(res, token, { secure: cookieSecure });
     res.json(user);
   });
@@ -97,4 +98,26 @@ async function authenticate(
   }
   const { passwordHash, ...user } = found;
   if (await verifyPassword(password, passwordHash)) return user;
+}
+
+/**
+ * Returns undefined for a disabled user. Checked only here, after the password,
+ * because the user may be disabled while the password is being checked.
+ */
+function createSessionIfEnabled(
+  db: Database,
+  userId: number,
+  previousToken: string | undefined,
+) {
+  return db.transaction(
+    (tx) => {
+      const enabled = tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, userId), eq(users.disabled, false)))
+        .get();
+      if (enabled) return createSession(tx, userId, previousToken);
+    },
+    { behavior: 'immediate' },
+  );
 }
