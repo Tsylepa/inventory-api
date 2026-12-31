@@ -281,3 +281,101 @@ test('registration removes expired sessions and the one of the same browser', as
     'expired',
   );
 });
+
+function listInvitations(cookie = administratorCookie) {
+  return request(app).get('/invitations').set('Cookie', cookie);
+}
+
+test('the administrator lists only pending invitations, without codes', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
+  administratorCookie = await loginCookie();
+  await invite(); // Expires before the list is requested.
+  vi.setSystemTime(new Date('2030-01-02T00:00:00Z'));
+  administratorCookie = await loginCookie();
+  const used = await invitationCode();
+  const first = (await invite()).body;
+  const second = (await invite()).body;
+  const employee = await register({ code: used, username: 'worker', password });
+  expect(employee.status).toBe(201);
+
+  vi.setSystemTime(new Date('2030-01-08T00:00:00Z'));
+  const response = await listInvitations();
+
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual([
+    { id: first.id, expiresAt: '2030-01-09T00:00:00.000Z' },
+    { id: second.id, expiresAt: '2030-01-09T00:00:00.000Z' },
+  ]);
+});
+
+function revoke(id: number | string, cookie = administratorCookie) {
+  return request(app).delete(`/invitations/${id}`).set('Cookie', cookie);
+}
+
+test('a revoked invitation is not listed and its code does not work', async () => {
+  const revoked = (await invite()).body;
+  const kept = (await invite()).body;
+
+  const response = await revoke(revoked.id);
+
+  expect(response.status).toBe(204);
+  expect((await listInvitations()).body).toEqual([
+    { id: kept.id, expiresAt: kept.expiresAt },
+  ]);
+  const refused = await register({
+    code: revoked.code,
+    username: 'worker',
+    password,
+  });
+  expect(refused.status).toBe(403);
+  expect(refused.body).toEqual({ error: 'Invalid invitation code' });
+  const accepted = await register({
+    code: kept.code,
+    username: 'worker',
+    password,
+  });
+  expect(accepted.status).toBe(201);
+});
+
+test('revoking an invitation that is not pending responds 404', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
+  administratorCookie = await loginCookie();
+  const expired = (await invite()).body;
+  const used = (await invite()).body;
+  const revoked = (await invite()).body;
+  const employee = await register({
+    code: used.code,
+    username: 'worker',
+    password,
+  });
+  expect(employee.status).toBe(201);
+  expect((await revoke(revoked.id)).status).toBe(204);
+
+  // Checked before the expiry date, so that only their own state matters.
+  for (const id of [used.id, revoked.id, 999, 'unknown']) {
+    const response = await revoke(id);
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: expect.any(String) });
+  }
+
+  vi.setSystemTime(new Date('2030-01-08T00:00:00Z'));
+  administratorCookie = await loginCookie();
+  expect((await revoke(expired.id)).status).toBe(404);
+});
+
+test('only the administrator can list and revoke invitations', async () => {
+  const pending = (await invite()).body;
+  const employee = cookieFrom(
+    await register({
+      code: await invitationCode(),
+      username: 'worker',
+      password,
+    }),
+  );
+
+  expect((await listInvitations(employee)).status).toBe(403);
+  expect((await revoke(pending.id, employee)).status).toBe(403);
+  expect((await listInvitations('')).status).toBe(401);
+  expect((await revoke(pending.id, '')).status).toBe(401);
+  expect((await listInvitations()).body).toHaveLength(1);
+});

@@ -19,6 +19,23 @@ export function createInvitation(db: Database) {
   return { id, code, expiresAt };
 }
 
+/** Matches invitations that can still be used. */
+function isPending() {
+  return and(
+    eq(invitations.used, false),
+    gt(invitations.expiresAt, new Date()),
+  );
+}
+
+export function listPendingInvitations(db: Database) {
+  return db
+    .select({ id: invitations.id, expiresAt: invitations.expiresAt })
+    .from(invitations)
+    .where(isPending())
+    .orderBy(invitations.id)
+    .all();
+}
+
 /** Finds an invitation that can still be used. */
 export function findPendingInvitation(
   db: Pick<Database, 'select'>,
@@ -27,13 +44,7 @@ export function findPendingInvitation(
   return db
     .select({ id: invitations.id })
     .from(invitations)
-    .where(
-      and(
-        eq(invitations.codeHash, hashSecret(code)),
-        eq(invitations.used, false),
-        gt(invitations.expiresAt, new Date()),
-      ),
-    )
+    .where(and(eq(invitations.codeHash, hashSecret(code)), isPending()))
     .get();
 }
 
@@ -42,4 +53,13 @@ export function markInvitationUsed(db: Pick<Database, 'update'>, code: string) {
     .set({ used: true })
     .where(eq(invitations.codeHash, hashSecret(code)))
     .run();
+}
+
+/** Returns false if there is no such pending invitation. */
+export function revokeInvitation(db: Database, id: number) {
+  const { changes } = db
+    .delete(invitations)
+    .where(and(eq(invitations.id, id), isPending()))
+    .run();
+  return changes > 0;
 }

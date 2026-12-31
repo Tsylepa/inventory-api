@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { requireAdministrator } from '../auth/require-administrator.js';
 import type { Database } from '../db/client.js';
-import { createInvitation } from './invitations.js';
+import {
+  createInvitation,
+  listPendingInvitations,
+  revokeInvitation,
+} from './invitations.js';
 
 /** Must be registered after requireSession. */
 export function createInvitationRouter(
@@ -18,6 +22,18 @@ export function createInvitationRouter(
         link: invitationLink(registrationPageUrl, invitation.code),
       }),
     });
+  });
+
+  router.get('/invitations', requireAdministrator, (_req, res) => {
+    res.json(listPendingInvitations(db));
+  });
+
+  router.delete('/invitations/:id', requireAdministrator, (req, res) => {
+    if (!revokeInvitation(db, Number(req.params.id))) {
+      res.status(404).json({ error: 'No such pending invitation' });
+      return;
+    }
+    res.status(204).end();
   });
 
   return router;

@@ -52,6 +52,15 @@ curl -i -b cookies.txt -X POST http://localhost:3000/invitations
 
 The code is shown only in this response, works once and expires after seven days. If `REGISTRATION_PAGE_URL` is set, the response also has a `link` to that page with the code in the fragment (`#code=...`).
 
+List the invitations that can still be used, and revoke one, for example if its code was sent to the wrong person:
+
+```sh
+curl -i -b cookies.txt http://localhost:3000/invitations
+curl -i -b cookies.txt -X DELETE http://localhost:3000/invitations/<id>
+```
+
+The list has only the `id` and `expiresAt` of each invitation. Revoking deletes the invitation, so its code stops working at once.
+
 The employee registers with the code and is logged in at once:
 
 ```sh
