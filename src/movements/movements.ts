@@ -99,11 +99,22 @@ export function listMovements(db: Database, productId: number) {
     .all();
 }
 
-function findStock(db: Pick<Database, 'select'>, productId: number) {
+/** Returns the current stock of a product. */
+export function findStock(db: Pick<Database, 'select'>, productId: number) {
   const row = db
     .select({ stock: stockSum })
     .from(movements)
     .where(eq(movements.productId, productId))
     .get();
   return row?.stock ?? 0;
+}
+
+export function hasMovements(db: Pick<Database, 'select'>, productId: number) {
+  const movement = db
+    .select({ id: movements.id })
+    .from(movements)
+    .where(eq(movements.productId, productId))
+    .limit(1)
+    .get();
+  return movement !== undefined;
 }

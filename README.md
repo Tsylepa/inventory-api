@@ -95,7 +95,7 @@ A reset does not lift login throttling: after too many failed logins, `POST /log
 
 ## Products
 
-Every logged-in user, employee or administrator, can create products and list them:
+Every logged-in user, employee or administrator, can create, list, change and delete products. Create one and list them all:
 
 ```sh
 curl -i -b cookies.txt -H 'Content-Type: application/json' \
@@ -111,9 +111,30 @@ A product is returned as `{ id, name, sku, unit, stock }`. Its stock is calculat
 | `sku`  | 1-64 characters: Latin letters, digits, `.`, `_`, `-` or `/`. It is unique and converted to upper case |
 | `unit` | `pcs`, `kg`, `l` or `m`                                                                                |
 
-All fields are required. Invalid data responds `400`, and an SKU that is already taken responds `409`, also when only its letter case differs.
+All fields are required when creating a product. Invalid data responds `400`, and an SKU that is already taken responds `409`, also when only its letter case differs.
 
 The list has all products, including those with zero stock, ordered by name in Ukrainian alphabetical order and then by SKU.
+
+### Changing and deleting products
+
+Any user can correct a product's name, SKU or unit:
+
+```sh
+curl -i -b cookies.txt -X PATCH -H 'Content-Type: application/json' \
+  -d '{"name":"Груші"}' http://localhost:3000/products/<id>
+```
+
+Send any of `name`, `sku` and `unit`, at least one; the others do not change. The rules are the same as when creating a product. It responds `200` with the product, including its current stock.
+
+Any user can also delete a product, for example one created by mistake:
+
+```sh
+curl -i -b cookies.txt -X DELETE http://localhost:3000/products/<id>
+```
+
+It responds `204`, and the SKU can be used again.
+
+Once a product has movements, its unit cannot change and it cannot be deleted, even if its stock is zero, so that the history keeps its meaning. Both requests then respond `409` and change nothing. The name and the SKU can still change. An unknown product responds `404`.
 
 ### Recording receipts
 

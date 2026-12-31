@@ -1,5 +1,6 @@
-import express, { type RequestHandler, type Response, Router } from 'express';
+import express, { type RequestHandler, Router } from 'express';
 import type { Database } from '../db/client.js';
+import { respondUnknownProduct } from '../products/router.js';
 import {
   listMovements,
   type MovementDetails,
@@ -69,10 +70,6 @@ function createRecordHandler(
     }
     res.status(201).json(recorded);
   };
-}
-
-function respondUnknownProduct(res: Response) {
-  res.status(404).json({ error: 'No such product' });
 }
 
 /** Returns normalized details, or an error that names the invalid field. */
