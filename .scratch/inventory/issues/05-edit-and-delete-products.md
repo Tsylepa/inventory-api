@@ -1,6 +1,6 @@
 # 05: Edit and delete products
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -12,18 +12,18 @@ A user corrects a product's name, SKU or unit, and deletes a product created by 
 
 ## Acceptance criteria
 
-- [ ] `PATCH /products/:id` takes any non-empty subset of `name`, `sku` and `unit` and responds 200 with the product, including its current stock. Omitted fields do not change.
-- [ ] The fields follow the same rules as when creating a product. Invalid data or a body without any of these fields responds 400.
-- [ ] An SKU taken by another product responds 409. Sending the product's own SKU, in any letter case, is allowed.
-- [ ] The name and the SKU can change when the product has movements.
-- [ ] Changing the unit of a product with movements responds 409, and none of the fields in the request change. Sending its current unit is allowed.
-- [ ] `DELETE /products/:id` responds 204 for a product without movements, which then disappears from `GET /products`. Its SKU can be used again.
-- [ ] Deleting a product with movements responds 409 and changes nothing.
-- [ ] The check for movements happens in one immediate transaction with the change or deletion.
-- [ ] An unknown product responds 404 to both requests.
-- [ ] Both endpoints work for both roles and respond 401 without a session.
-- [ ] The README describes both endpoints.
-- [ ] Automated tests cover this behaviour.
+- [x] `PATCH /products/:id` takes any non-empty subset of `name`, `sku` and `unit` and responds 200 with the product, including its current stock. Omitted fields do not change.
+- [x] The fields follow the same rules as when creating a product. Invalid data or a body without any of these fields responds 400.
+- [x] An SKU taken by another product responds 409. Sending the product's own SKU, in any letter case, is allowed.
+- [x] The name and the SKU can change when the product has movements.
+- [x] Changing the unit of a product with movements responds 409, and none of the fields in the request change. Sending its current unit is allowed.
+- [x] `DELETE /products/:id` responds 204 for a product without movements, which then disappears from `GET /products`. Its SKU can be used again.
+- [x] Deleting a product with movements responds 409 and changes nothing.
+- [x] The check for movements happens in one immediate transaction with the change or deletion.
+- [x] An unknown product responds 404 to both requests.
+- [x] Both endpoints work for both roles and respond 401 without a session.
+- [x] The README describes both endpoints.
+- [x] Automated tests cover this behaviour.
 
 ## How to verify
 
