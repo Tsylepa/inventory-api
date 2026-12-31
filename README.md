@@ -1,6 +1,6 @@
 # inventory-api
 
-Inventory management API for a small shop. It has login, registration by invitation and products.
+Inventory management API for a small shop. It has a health check, login, registration by invitation and products.
 
 ## Setup
 

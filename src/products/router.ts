@@ -6,7 +6,7 @@ import {
   nameProblem,
   normalizeSku,
   skuProblem,
-  unitProblem,
+  units,
 } from './validation.js';
 
 /** Must be registered after requireSession. */
@@ -51,7 +51,9 @@ function parseNewProduct(
   const badSku = skuProblem(sku);
   if (badSku) return { error: `sku ${badSku}` };
 
-  if (!isUnit(unit)) return { error: `unit ${unitProblem}` };
+  if (!isUnit(unit)) {
+    return { error: `unit must be one of: ${units.join(', ')}` };
+  }
 
   return { product: { name: trimmedName, sku: normalizeSku(sku), unit } };
 }

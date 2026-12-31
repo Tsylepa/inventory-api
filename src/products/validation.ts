@@ -1,8 +1,6 @@
 import { products } from '../db/schema.js';
 
-export type Unit = (typeof units)[number];
-
-const units = products.unit.enumValues;
+export const units = products.unit.enumValues;
 
 /** Returns what is wrong with a trimmed name, or undefined if it is valid. */
 export function nameProblem(name: string) {
@@ -21,8 +19,6 @@ export function normalizeSku(sku: string) {
   return sku.toUpperCase();
 }
 
-export function isUnit(value: unknown): value is Unit {
+export function isUnit(value: unknown): value is (typeof units)[number] {
   return units.some((unit) => unit === value);
 }
-
-export const unitProblem = `must be one of: ${units.join(', ')}`;
