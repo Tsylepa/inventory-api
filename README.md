@@ -1,6 +1,6 @@
 # inventory-api
 
-Inventory management API for a small shop. Currently it has a health check, login and registration by invitation; inventory endpoints are still to come.
+Inventory management API for a small shop. It has login, registration by invitation and products.
 
 ## Setup
 
@@ -92,6 +92,28 @@ npm run reset-password:dev -- <username>  # from source
 It asks for the new password without showing it, so it must be run in a terminal. The old password and all of the user's sessions stop working at once. If the username is unknown or the password is invalid, the command fails and changes nothing.
 
 A reset does not lift login throttling: after too many failed logins, `POST /login` responds `429` until the 15 minutes end, even with the new password. It does not enable a disabled user either.
+
+## Products
+
+Every logged-in user, employee or administrator, can create products and list them:
+
+```sh
+curl -i -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"name":"Яблука","sku":"ap-1","unit":"kg"}' http://localhost:3000/products
+curl -i -b cookies.txt http://localhost:3000/products
+```
+
+A product is returned as `{ id, name, sku, unit, stock }`. A new product has zero stock.
+
+| Field  | Rules                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| `name` | 1-200 characters without the surrounding spaces, which are removed. It may repeat                      |
+| `sku`  | 1-64 characters: Latin letters, digits, `.`, `_`, `-` or `/`. It is unique and converted to upper case |
+| `unit` | `pcs`, `kg`, `l` or `m`                                                                                |
+
+All fields are required. Invalid data responds `400`, and an SKU that is already taken responds `409`, also when only its letter case differs.
+
+The list has all products, including those with zero stock, ordered by name in Ukrainian alphabetical order and then by SKU.
 
 ## Configuration
 

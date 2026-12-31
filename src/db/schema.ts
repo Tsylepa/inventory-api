@@ -41,3 +41,16 @@ export const invitations = sqliteTable('invitations', {
   expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
   used: integer({ mode: 'boolean' }).notNull().default(false),
 });
+
+export const products = sqliteTable(
+  'products',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    name: text().notNull(),
+    sku: text().notNull().unique(),
+    unit: text({ enum: ['pcs', 'kg', 'l', 'm'] }).notNull(),
+  },
+  (table) => [
+    check('products_unit_check', sql`${table.unit} IN ('pcs', 'kg', 'l', 'm')`),
+  ],
+);
