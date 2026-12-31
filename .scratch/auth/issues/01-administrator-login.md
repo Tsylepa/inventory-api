@@ -1,6 +1,6 @@
 # 01: Administrator login and protection by default
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Authentication](../spec.md)
 
@@ -12,19 +12,19 @@ On first start the server applies database migrations and creates the administra
 
 ## Acceptance criteria
 
-- [ ] Migrations are committed and applied at startup, both when running from source and from the compiled build. Test databases use the same migrations, and foreign keys are enforced.
-- [ ] If there is no administrator, the server creates one from `ADMIN_USERNAME` and `ADMIN_PASSWORD`. If they are missing or break the username or password rules, it does not start and says why.
-- [ ] Once an administrator exists, both variables are ignored and may be absent. The database allows at most one administrator.
-- [ ] Passwords are hashed with Node's built-in Argon2id using the parameters in the spec, which are stored with the hash. The required Node version is `^24.7.0`.
-- [ ] `POST /login` responds 200 with `id`, `username` and `role`, and sets the session cookie. The username is case-insensitive.
-- [ ] A malformed login body responds 400. An unknown username and a wrong password give the same 401, and both cost one password hash.
-- [ ] The cookie has the attributes listed in the spec. `COOKIE_SECURE` defaults to `true`, and an invalid value stops the server from starting.
-- [ ] The database stores only the SHA-256 hash of the session token.
-- [ ] `GET /me` responds 200 with the current user. The user and role are available to request handlers.
-- [ ] A missing, forged, deleted or expired session responds 401. A session expires seven days after creation and is not extended by use.
-- [ ] An unknown path responds 401 without a session and 404 with one. `GET /health` and `POST /login` work even with an invalid cookie.
-- [ ] The README and the example environment file describe the new variables and the now required local `.env`.
-- [ ] Automated tests cover this behaviour at the seams named in the spec.
+- [x] Migrations are committed and applied at startup, both when running from source and from the compiled build. Test databases use the same migrations, and foreign keys are enforced.
+- [x] If there is no administrator, the server creates one from `ADMIN_USERNAME` and `ADMIN_PASSWORD`. If they are missing or break the username or password rules, it does not start and says why.
+- [x] Once an administrator exists, both variables are ignored and may be absent. The database allows at most one administrator.
+- [x] Passwords are hashed with Node's built-in Argon2id using the parameters in the spec, which are stored with the hash. The required Node version is `^24.7.0`.
+- [x] `POST /login` responds 200 with `id`, `username` and `role`, and sets the session cookie. The username is case-insensitive.
+- [x] A malformed login body responds 400. An unknown username and a wrong password give the same 401, and both cost one password hash.
+- [x] The cookie has the attributes listed in the spec. `COOKIE_SECURE` defaults to `true`, and an invalid value stops the server from starting.
+- [x] The database stores only the SHA-256 hash of the session token.
+- [x] `GET /me` responds 200 with the current user. The user and role are available to request handlers.
+- [x] A missing, forged, deleted or expired session responds 401. A session expires seven days after creation and is not extended by use.
+- [x] An unknown path responds 401 without a session and 404 with one. `GET /health` and `POST /login` work even with an invalid cookie.
+- [x] The README and the example environment file describe the new variables and the now required local `.env`.
+- [x] Automated tests cover this behaviour at the seams named in the spec.
 
 ## How to verify
 
