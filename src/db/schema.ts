@@ -57,14 +57,22 @@ export const products = sqliteTable(
   ],
 );
 
+const toThousandths = (value: number) => Math.round(value * 1000);
+const fromThousandths = (thousandths: number) => thousandths / 1000;
+
+/** Whether a quantity can be stored without being rounded. */
+export function isStoredExactly(value: number) {
+  return fromThousandths(toThousandths(value)) === value;
+}
+
 /**
  * A quantity of a product. It is stored as whole thousandths of the unit, so
  * that sums are exact, and read and written as an ordinary number.
  */
 const quantity = customType<{ data: number; driverData: number }>({
   dataType: () => 'integer',
-  toDriver: (value) => Math.round(value * 1000),
-  fromDriver: (thousandths) => thousandths / 1000,
+  toDriver: toThousandths,
+  fromDriver: fromThousandths,
 });
 
 export const movements = sqliteTable(

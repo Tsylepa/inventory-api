@@ -1,8 +1,8 @@
+import { isStoredExactly } from '../db/schema.js';
+
 /** Returns what is wrong with a quantity, or undefined if it is valid. */
 export function quantityProblem(quantity: number) {
-  const hasThreeDecimalsAtMost =
-    Math.round(quantity * 1000) / 1000 === quantity;
-  if (!(quantity > 0 && quantity <= 1_000_000 && hasThreeDecimalsAtMost)) {
+  if (!(quantity > 0 && quantity <= 1_000_000 && isStoredExactly(quantity))) {
     return 'must be greater than 0 and at most 1000000, with at most three decimal places';
   }
 }
