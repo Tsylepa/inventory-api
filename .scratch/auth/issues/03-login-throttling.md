@@ -1,6 +1,6 @@
 # 03: Login throttling
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Authentication](../spec.md)
 
