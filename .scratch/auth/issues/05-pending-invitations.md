@@ -1,6 +1,6 @@
 # 05: List and revoke pending invitations
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Authentication](../spec.md)
 
@@ -12,13 +12,13 @@ The administrator sees which invitations can still be used and can revoke any of
 
 ## Acceptance criteria
 
-- [ ] `GET /invitations` responds 200 with the `id` and `expiresAt` of each pending invitation. Codes are never included.
-- [ ] Used, revoked and expired invitations are not listed.
-- [ ] `DELETE /invitations/:id` revokes a pending invitation and responds 204.
-- [ ] Revoking an unknown, used, expired or already revoked invitation responds 404.
-- [ ] Registration with a revoked code responds with the same 403 as any other invalid code.
-- [ ] Both endpoints respond 403 to an employee and 401 without a session.
-- [ ] Automated tests cover this behaviour.
+- [x] `GET /invitations` responds 200 with the `id` and `expiresAt` of each pending invitation. Codes are never included.
+- [x] Used, revoked and expired invitations are not listed.
+- [x] `DELETE /invitations/:id` revokes a pending invitation and responds 204.
+- [x] Revoking an unknown, used, expired or already revoked invitation responds 404.
+- [x] Registration with a revoked code responds with the same 403 as any other invalid code.
+- [x] Both endpoints respond 403 to an employee and 401 without a session.
+- [x] Automated tests cover this behaviour.
 
 ## How to verify
 
