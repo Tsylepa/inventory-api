@@ -12,14 +12,14 @@ Guessing a password is limited: after 5 failed attempts for one username within 
 
 ## Acceptance criteria
 
-- [ ] After 5 failed attempts for a username within 15 minutes, `POST /login` responds 429 until the window ends, even with the correct password.
-- [ ] Usernames that differ only in letter case share one counter. Different usernames have separate counters.
-- [ ] Unknown usernames are limited in the same way, so 429 does not reveal whether a user exists.
-- [ ] Concurrent attempts cannot get around the limit.
-- [ ] A successful login resets the counter.
-- [ ] Existing sessions of a throttled user keep working.
-- [ ] Counters are kept in memory, and expired ones are discarded so that memory does not grow without bound.
-- [ ] Automated tests cover this behaviour, using a substituted clock for the 15-minute window.
+- [x] After 5 failed attempts for a username within 15 minutes, `POST /login` responds 429 until the window ends, even with the correct password.
+- [x] Usernames that differ only in letter case share one counter. Different usernames have separate counters.
+- [x] Unknown usernames are limited in the same way, so 429 does not reveal whether a user exists.
+- [x] Concurrent attempts cannot get around the limit.
+- [x] A successful login resets the counter.
+- [x] Existing sessions of a throttled user keep working.
+- [x] Counters are kept in memory, and expired ones are discarded so that memory does not grow without bound.
+- [x] Automated tests cover this behaviour, using a substituted clock for the 15-minute window.
 
 ## How to verify
 
