@@ -6,9 +6,9 @@ import { createTestDatabase } from './test-database.js';
 const { db, cleanup } = createTestDatabase();
 afterAll(cleanup);
 
-test('an unknown path responds 404 with a JSON error', async () => {
+test('an unknown path responds 401 with a JSON error when not logged in', async () => {
   const response = await request(createApp(db)).get('/unknown');
 
-  expect(response.status).toBe(404);
-  expect(response.body).toEqual({ error: 'Not found' });
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: 'Authentication required' });
 });

@@ -11,5 +11,21 @@ export function loadConfig() {
     throw new Error('DATABASE_PATH must not be empty');
   }
 
-  return { port: Number(port), databasePath };
+  const cookieSecure = process.env.COOKIE_SECURE ?? 'true';
+  if (cookieSecure !== 'true' && cookieSecure !== 'false') {
+    throw new Error(
+      `COOKIE_SECURE must be "true" or "false", received "${cookieSecure}"`,
+    );
+  }
+
+  return {
+    port: Number(port),
+    databasePath,
+    cookieSecure: cookieSecure === 'true',
+    // Validated only when there is no administrator yet.
+    administrator: {
+      username: process.env.ADMIN_USERNAME,
+      password: process.env.ADMIN_PASSWORD,
+    },
+  };
 }

@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db/client.js';
+import { ensureAdministrator } from './users/administrator.js';
 
 function exitWithError(error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
@@ -9,8 +10,10 @@ function exitWithError(error: unknown): never {
 }
 
 try {
-  const { port, databasePath } = loadConfig();
-  const app = createApp(openDatabase(databasePath));
+  const { port, databasePath, cookieSecure, administrator } = loadConfig();
+  const db = openDatabase(databasePath);
+  await ensureAdministrator(db, administrator);
+  const app = createApp(db, { cookieSecure });
 
   app.listen(port, (error) => {
     if (error) exitWithError(error);

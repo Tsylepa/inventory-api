@@ -1,0 +1,65 @@
+import { eq } from 'drizzle-orm';
+import express, { Router } from 'express';
+import type { Database } from '../db/client.js';
+import { users } from '../db/schema.js';
+import { normalizeUsername } from '../users/credentials.js';
+import { hashPassword, verifyPassword } from '../users/password.js';
+import { type User, userColumns } from '../users/user.js';
+import { setSessionCookie } from './cookie.js';
+import { createSession } from './sessions.js';
+
+export function createLoginRouter(
+  db: Database,
+  { cookieSecure }: { cookieSecure: boolean },
+) {
+  const router = Router();
+
+  router.post('/login', express.json(), async (req, res) => {
+    const { username, password } = req.body ?? {};
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      res.status(400).json({ error: 'username and password are required' });
+      return;
+    }
+
+    const user = await authenticate(db, username, password);
+    if (!user) {
+      res.status(401).json({ error: 'Invalid username or password' });
+      return;
+    }
+
+    const token = createSession(db, user.id);
+    setSessionCookie(res, token, { secure: cookieSecure });
+    res.json(user);
+  });
+
+  return router;
+}
+
+export function createCurrentUserRouter() {
+  const router = Router();
+
+  router.get('/me', (_req, res) => {
+    res.json(res.locals.user);
+  });
+
+  return router;
+}
+
+async function authenticate(
+  db: Database,
+  username: string,
+  password: string,
+): Promise<User | undefined> {
+  const found = db
+    .select({ ...userColumns, passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.username, normalizeUsername(username)))
+    .get();
+  if (!found) {
+    // Costs as much as a real check, so timing does not reveal usernames.
+    await hashPassword(password);
+    return;
+  }
+  const { passwordHash, ...user } = found;
+  if (await verifyPassword(password, passwordHash)) return user;
+}

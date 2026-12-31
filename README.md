@@ -1,15 +1,20 @@
 # inventory-api
 
-Inventory management API for a small shop. Currently a skeleton: a server, a database connection and a health check.
+Inventory management API for a small shop. Currently it has a health check and login; inventory endpoints are still to come.
 
 ## Setup
 
-Requires Node 24.
+Requires Node 24.7 or a later 24.x release.
 
 ```sh
 nvm install
 npm ci
-cp .env.example .env # optional, the defaults work as is
+cp .env.example .env
+```
+
+Set `ADMIN_PASSWORD` in `.env`, then start the server:
+
+```sh
 npm run dev
 ```
 
@@ -21,14 +26,35 @@ curl -i http://localhost:3000/health
 
 It responds `200 {"status":"ok"}`, or `503 {"status":"error"}` if the database is unavailable.
 
+Log in as the administrator and check who is logged in:
+
+```sh
+curl -i -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"<your password>"}' http://localhost:3000/login
+curl -i -b cookies.txt http://localhost:3000/me
+```
+
+## Authentication
+
+Every endpoint except `GET /health` and `POST /login` requires a session and responds `401` without one. Login sets a session cookie that lasts seven days. Deleting a row from the `sessions` table ends that session.
+
+Register new endpoints in `src/app.ts` after `requireSession` to protect them. Their handlers can read the logged-in user from `res.locals.user`.
+
 ## Configuration
 
 Set through environment variables or `.env`. The server refuses to start if a value is invalid.
 
-| Variable        | Default               | Description          |
-| --------------- | --------------------- | -------------------- |
-| `PORT`          | `3000`                | HTTP port            |
-| `DATABASE_PATH` | `./data/inventory.db` | SQLite database file |
+| Variable         | Default               | Description                                                                   |
+| ---------------- | --------------------- | ----------------------------------------------------------------------------- |
+| `PORT`           | `3000`                | HTTP port                                                                     |
+| `DATABASE_PATH`  | `./data/inventory.db` | SQLite database file                                                          |
+| `COOKIE_SECURE`  | `true`                | `false` allows the session cookie over plain HTTP, for local development only |
+| `ADMIN_USERNAME` | none                  | Username of the administrator                                                 |
+| `ADMIN_PASSWORD` | none                  | Password of the administrator                                                 |
+
+The administrator is created when the server starts and there is none in the database, so `ADMIN_USERNAME` and `ADMIN_PASSWORD` are required for the first start. After that they are ignored and can be removed.
+
+A username has 3-32 characters: Latin letters, digits, `.`, `_` or `-`. A password has 12-128 characters.
 
 ## Commands
 
@@ -43,4 +69,4 @@ Set through environment variables or `.env`. The server refuses to start if a va
 | `npm run format`      | Format the code with Prettier                 |
 | `npm run db:generate` | Generate an SQL migration from schema changes |
 
-There are no tables yet. Add them to `src/db/schema.ts`. Applying migrations at server startup will be added together with the first table.
+Tables are defined in `src/db/schema.ts`. After changing them, run `npm run db:generate` and commit the new files in `drizzle/`. The server applies migrations at startup.
