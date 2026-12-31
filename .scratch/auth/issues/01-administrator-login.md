@@ -2,7 +2,7 @@
 
 Status: done
 
-**Spec:** [Authentication](../spec.md)
+**Spec:** [Authentication](../archive/spec.md)
 
 **Blocked by:** None (can start immediately)
 
