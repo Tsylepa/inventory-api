@@ -1,6 +1,6 @@
 # 01: Create and list products
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
