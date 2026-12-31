@@ -1,4 +1,4 @@
-import express, { type RequestHandler, Router } from 'express';
+import express, { type RequestHandler, type Response, Router } from 'express';
 import type { Database } from '../db/client.js';
 import {
   listMovements,
@@ -26,7 +26,7 @@ export function createMovementRouter(db: Database) {
   router.get('/products/:id/movements', (req, res) => {
     const history = listMovements(db, Number(req.params.id));
     if (!history) {
-      res.status(404).json({ error: 'No such product' });
+      respondUnknownProduct(res);
       return;
     }
     res.json(history);
@@ -54,7 +54,7 @@ function createRecordHandler(
       res.locals.user,
     );
     if (refusal === 'unknown product') {
-      res.status(404).json({ error: 'No such product' });
+      respondUnknownProduct(res);
       return;
     }
     if (refusal === 'fractional pieces') {
@@ -69,6 +69,10 @@ function createRecordHandler(
     }
     res.status(201).json(recorded);
   };
+}
+
+function respondUnknownProduct(res: Response) {
+  res.status(404).json({ error: 'No such product' });
 }
 
 /** Returns normalized details, or an error that names the invalid field. */
