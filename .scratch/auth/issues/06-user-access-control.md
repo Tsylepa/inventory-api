@@ -1,6 +1,6 @@
 # 06: List, disable and enable users
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Authentication](../spec.md)
 
@@ -12,15 +12,15 @@ The administrator sees all users and can disable an employee, who immediately lo
 
 ## Acceptance criteria
 
-- [ ] `GET /users` responds 200 with the `id`, `username`, `role` and `disabled` state of every user. Password hashes are never included.
-- [ ] `POST /users/:id/disable` responds 204 and deletes all of the employee's sessions.
-- [ ] A disabled user cannot log in and gets the same 401 as for a wrong password. Disabling a user while their login is in progress does not leave them with a session.
-- [ ] `POST /users/:id/enable` responds 204 and lets the employee log in again with the same password. Old sessions are not restored.
-- [ ] Disabling a disabled user or enabling an enabled one responds 204 and changes nothing.
-- [ ] Disabling the administrator responds 409, and their access is unaffected.
-- [ ] An unknown user responds 404.
-- [ ] All three endpoints respond 403 to an employee and 401 without a session.
-- [ ] Automated tests cover this behaviour.
+- [x] `GET /users` responds 200 with the `id`, `username`, `role` and `disabled` state of every user. Password hashes are never included.
+- [x] `POST /users/:id/disable` responds 204 and deletes all of the employee's sessions.
+- [x] A disabled user cannot log in and gets the same 401 as for a wrong password. Disabling a user while their login is in progress does not leave them with a session.
+- [x] `POST /users/:id/enable` responds 204 and lets the employee log in again with the same password. Old sessions are not restored.
+- [x] Disabling a disabled user or enabling an enabled one responds 204 and changes nothing.
+- [x] Disabling the administrator responds 409, and their access is unaffected.
+- [x] An unknown user responds 404.
+- [x] All three endpoints respond 403 to an employee and 401 without a session.
+- [x] Automated tests cover this behaviour.
 
 ## How to verify
 
