@@ -2,7 +2,7 @@
 
 Status: done
 
-**Spec:** [Inventory](../spec.md)
+**Spec:** [Inventory](../archive/spec.md)
 
 **Blocked by:** 02
 

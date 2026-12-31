@@ -1,6 +1,6 @@
 # Inventory: products, movements and stock
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 
