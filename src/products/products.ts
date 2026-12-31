@@ -1,5 +1,7 @@
+import { eq, getTableColumns } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
-import { products } from '../db/schema.js';
+import { movements, products } from '../db/schema.js';
+import { stockSum } from '../movements/movements.js';
 
 const nameCollator = new Intl.Collator('uk');
 
@@ -18,23 +20,20 @@ export function createProduct(db: Database, product: NewProduct) {
     .onConflictDoNothing({ target: products.sku })
     .returning()
     .get();
-  return created && withStock(created);
+  // Stock comes only from movements, and a new product has none.
+  return created && { ...created, stock: 0 };
 }
 
-/** Lists products by name and then by SKU. */
+/** Lists products with their stock, by name and then by SKU. */
 export function listProducts(db: Database) {
   // SQLite would misplace Ukrainian letters, so names are ordered here. The
   // sort is stable, which keeps equal names ordered by SKU.
   return db
-    .select()
+    .select({ ...getTableColumns(products), stock: stockSum })
     .from(products)
+    .leftJoin(movements, eq(movements.productId, products.id))
+    .groupBy(products.id)
     .orderBy(products.sku)
     .all()
-    .sort((a, b) => nameCollator.compare(a.name, b.name))
-    .map(withStock);
-}
-
-/** There are no movements yet, so every product has zero stock. */
-function withStock(product: Product) {
-  return { ...product, stock: 0 };
+    .sort((a, b) => nameCollator.compare(a.name, b.name));
 }

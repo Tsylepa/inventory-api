@@ -1,6 +1,6 @@
 # inventory-api
 
-Inventory management API for a small shop. It has a health check, login, registration by invitation and products.
+Inventory management API for a small shop. It has a health check, login, registration by invitation, products and receipts.
 
 ## Setup
 
@@ -103,7 +103,7 @@ curl -i -b cookies.txt -H 'Content-Type: application/json' \
 curl -i -b cookies.txt http://localhost:3000/products
 ```
 
-A product is returned as `{ id, name, sku, unit, stock }`. A new product has zero stock.
+A product is returned as `{ id, name, sku, unit, stock }`. Its stock is calculated from its movements, so a new product has zero stock.
 
 | Field  | Rules                                                                                                  |
 | ------ | ------------------------------------------------------------------------------------------------------ |
@@ -114,6 +114,24 @@ A product is returned as `{ id, name, sku, unit, stock }`. A new product has zer
 All fields are required. Invalid data responds `400`, and an SKU that is already taken responds `409`, also when only its letter case differs.
 
 The list has all products, including those with zero stock, ordered by name in Ukrainian alphabetical order and then by SKU.
+
+### Recording receipts
+
+Any user can record a receipt, which adds to the product's stock:
+
+```sh
+curl -i -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"quantity":1.25,"note":"First delivery"}' http://localhost:3000/products/<id>/receipts
+```
+
+It responds `201` with `{ movement, stock }`, where `stock` is the stock after the receipt. The movement is `{ id, type, quantity, note, recordedAt, recordedBy }`: `type` is `receipt`, `recordedAt` is a UTC time and `recordedBy` is `{ id, username }`. The server sets the time and the author, who is the logged-in user.
+
+| Field      | Rules                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `quantity` | Required. A number greater than 0 and at most 1,000,000, with at most three decimal places. Whole for a product measured in `pcs`    |
+| `note`     | Optional. Text of up to 500 characters without the surrounding spaces, which are removed. `null` in the response if missing or empty |
+
+Invalid data responds `400` and is never rounded. An unknown product responds `404`.
 
 ## Configuration
 

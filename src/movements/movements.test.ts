@@ -1,0 +1,222 @@
+import request from 'supertest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createApp } from '../app.js';
+import { createTestDatabase } from '../test-database.js';
+import {
+  administrator,
+  cookieFrom,
+  employee,
+  loginCookie,
+  registerEmployee,
+} from '../test-users.js';
+import { ensureAdministrator } from '../users/administrator.js';
+
+let database: ReturnType<typeof createTestDatabase>;
+let app: ReturnType<typeof createApp>;
+let administratorCookie: string;
+let employeeCookie: string;
+let employeeId: number;
+let apples: number;
+
+beforeEach(async () => {
+  database = createTestDatabase();
+  await ensureAdministrator(database.db, administrator);
+  app = createApp(database.db);
+  administratorCookie = await loginCookie(app);
+  const registered = await registerEmployee(app, administratorCookie);
+  employeeId = registered.body.id;
+  employeeCookie = cookieFrom(registered);
+  apples = await createProduct({ name: 'Яблука', sku: 'AP-1', unit: 'kg' });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  database.cleanup();
+});
+
+/** Creates a product and returns its id. */
+async function createProduct(product: object): Promise<number> {
+  const response = await request(app)
+    .post('/products')
+    .set('Cookie', employeeCookie)
+    .send(product);
+  expect(response.status).toBe(201);
+  return response.body.id;
+}
+
+/** Returns the stock of every product by its SKU. */
+async function listStock() {
+  const response = await request(app)
+    .get('/products')
+    .set('Cookie', employeeCookie);
+  expect(response.status).toBe(200);
+  return Object.fromEntries(
+    response.body.map(({ sku, stock }: { sku: string; stock: number }) => [
+      sku,
+      stock,
+    ]),
+  );
+}
+
+function recordReceipt(
+  productId: number | string,
+  body: object,
+  cookie = employeeCookie,
+) {
+  return request(app)
+    .post(`/products/${productId}/receipts`)
+    .set('Cookie', cookie)
+    .send(body);
+}
+
+test('a receipt is recorded with its author and time and adds to the stock', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
+  employeeCookie = await loginCookie(app, employee);
+
+  const response = await recordReceipt(apples, {
+    quantity: 1.25,
+    note: 'First delivery',
+  });
+
+  expect(response.status).toBe(201);
+  expect(response.body).toEqual({
+    movement: {
+      id: expect.any(Number),
+      type: 'receipt',
+      quantity: 1.25,
+      note: 'First delivery',
+      recordedAt: '2030-01-01T00:00:00.000Z',
+      recordedBy: { id: employeeId, username: 'worker' },
+    },
+    stock: 1.25,
+  });
+  expect(await listStock()).toEqual({ 'AP-1': 1.25 });
+});
+
+test('stock is the exact sum of the receipts of each product', async () => {
+  const cable = await createProduct({ name: 'Дріт', sku: 'WR-1', unit: 'm' });
+  await createProduct({ name: 'Гвинти', sku: 'SC-1', unit: 'pcs' });
+
+  expect((await recordReceipt(apples, { quantity: 0.1 })).body.stock).toBe(0.1);
+  expect((await recordReceipt(cable, { quantity: 7 })).body.stock).toBe(7);
+  expect((await recordReceipt(apples, { quantity: 0.2 })).body.stock).toBe(0.3);
+
+  expect(await listStock()).toEqual({ 'AP-1': 0.3, 'WR-1': 7, 'SC-1': 0 });
+});
+
+test('the request cannot set the author, the time or the type', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
+  employeeCookie = await loginCookie(app, employee);
+
+  const response = await recordReceipt(apples, {
+    quantity: 1,
+    id: 999,
+    type: 'issue',
+    recordedAt: '2020-01-01T00:00:00.000Z',
+    recordedBy: { id: 1, username: 'boss' },
+  });
+
+  expect(response.status).toBe(201);
+  expect(response.body.movement).toMatchObject({
+    type: 'receipt',
+    recordedAt: '2030-01-01T00:00:00.000Z',
+    recordedBy: { id: employeeId, username: 'worker' },
+  });
+  expect(response.body.movement.id).not.toBe(999);
+});
+
+test.each([0.001, 1.005, 4.35, 999_999.999, 1_000_000])(
+  'a receipt of %d is recorded exactly',
+  async (quantity) => {
+    const response = await recordReceipt(apples, { quantity });
+
+    expect(response.status).toBe(201);
+    expect(response.body.movement.quantity).toBe(quantity);
+    expect(response.body.stock).toBe(quantity);
+  },
+);
+
+test.each([
+  ['no quantity', { quantity: undefined }, 'quantity'],
+  ['a quantity that is text', { quantity: '1' }, 'quantity'],
+  ['a zero quantity', { quantity: 0 }, 'quantity'],
+  ['a negative quantity', { quantity: -1 }, 'quantity'],
+  ['a quantity that is too large', { quantity: 1_000_000.001 }, 'quantity'],
+  ['four decimal places', { quantity: 1.2345 }, 'quantity'],
+  ['a quantity that would round to zero', { quantity: 0.0001 }, 'quantity'],
+  ['a note that is not text', { note: 1 }, 'note'],
+  ['a note that is null', { note: null }, 'note'],
+  ['a note that is too long', { note: 'я'.repeat(501) }, 'note'],
+])(
+  'a receipt with %s responds 400 and is not recorded',
+  async (_case, fields, field) => {
+    const response = await recordReceipt(apples, { quantity: 1, ...fields });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: expect.stringMatching(new RegExp(`^${field} `)),
+    });
+    expect(await listStock()).toEqual({ 'AP-1': 0 });
+  },
+);
+
+test('a receipt without a body responds 400', async () => {
+  const response = await request(app)
+    .post(`/products/${apples}/receipts`)
+    .set('Cookie', employeeCookie);
+
+  expect(response.status).toBe(400);
+  expect(response.body).toEqual({ error: expect.any(String) });
+});
+
+test('a product measured in pieces takes only whole quantities', async () => {
+  const screws = await createProduct({
+    name: 'Гвинти',
+    sku: 'SC-1',
+    unit: 'pcs',
+  });
+
+  const fractional = await recordReceipt(screws, { quantity: 1.5 });
+  expect(fractional.status).toBe(400);
+  expect(fractional.body).toEqual({
+    error: expect.stringMatching(/^quantity /),
+  });
+  expect(await listStock()).toEqual({ 'AP-1': 0, 'SC-1': 0 });
+
+  const whole = await recordReceipt(screws, { quantity: 2 });
+  expect(whole.status).toBe(201);
+  expect(whole.body.stock).toBe(2);
+});
+
+test.each([
+  ['missing', undefined, null],
+  ['empty', '', null],
+  ['blank', '   ', null],
+  ['surrounded by spaces', '  First delivery ', 'First delivery'],
+  ['as long as allowed', ` ${'я'.repeat(500)} `, 'я'.repeat(500)],
+])('a note that is %s is accepted', async (_case, note, expected) => {
+  const response = await recordReceipt(apples, { quantity: 1, note });
+
+  expect(response.status).toBe(201);
+  expect(response.body.movement.note).toBe(expected);
+});
+
+test('a receipt of an unknown product responds 404', async () => {
+  for (const id of [999, 'unknown']) {
+    const response = await recordReceipt(id, { quantity: 1 });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: expect.any(String) });
+  }
+});
+
+test('the administrator can record a receipt, but nobody without a session', async () => {
+  const response = await recordReceipt(
+    apples,
+    { quantity: 1 },
+    administratorCookie,
+  );
+  expect(response.status).toBe(201);
+  expect(response.body.movement.recordedBy.username).toBe('boss');
+
+  expect((await recordReceipt(apples, { quantity: 1 }, '')).status).toBe(401);
+  expect(await listStock()).toEqual({ 'AP-1': 1 });
+});

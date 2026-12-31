@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  customType,
+  index,
   integer,
   sqliteTable,
   text,
@@ -52,5 +54,37 @@ export const products = sqliteTable(
   },
   (table) => [
     check('products_unit_check', sql`${table.unit} IN ('pcs', 'kg', 'l', 'm')`),
+  ],
+);
+
+/**
+ * A quantity of a product. It is stored as whole thousandths of the unit, so
+ * that sums are exact, and read and written as an ordinary number.
+ */
+const quantity = customType<{ data: number; driverData: number }>({
+  dataType: () => 'integer',
+  toDriver: (value) => Math.round(value * 1000),
+  fromDriver: (thousandths) => thousandths / 1000,
+});
+
+export const movements = sqliteTable(
+  'movements',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id),
+    type: text({ enum: ['receipt', 'issue'] }).notNull(),
+    quantity: quantity('quantity_thousandths').notNull(),
+    note: text(),
+    recordedAt: integer('recorded_at', { mode: 'timestamp_ms' }).notNull(),
+    recordedBy: integer('recorded_by')
+      .notNull()
+      .references(() => users.id),
+  },
+  (table) => [
+    index('movements_product_id_index').on(table.productId),
+    check('movements_type_check', sql`${table.type} IN ('receipt', 'issue')`),
+    check('movements_quantity_check', sql`${table.quantity} > 0`),
   ],
 );

@@ -29,6 +29,13 @@
       "when": 1798732399641,
       "tag": "0003_products",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798732622979,
+      "tag": "0004_movements",
+      "breakpoints": true
     }
   ]
 }
