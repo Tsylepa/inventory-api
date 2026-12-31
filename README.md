@@ -80,6 +80,19 @@ curl -i -b cookies.txt -X POST http://localhost:3000/users/<id>/enable
 
 Disabling ends all of the employee's sessions at once and stops them from logging in, but keeps their record. Once enabled, they can log in again with the same password. The administrator cannot be disabled.
 
+### Resetting a password
+
+An operator with access to the server can reset any user's password, including the administrator's. The command works while the server is running and needs only `DATABASE_PATH`:
+
+```sh
+npm run reset-password -- <username>      # from the compiled build
+npm run reset-password:dev -- <username>  # from source
+```
+
+It asks for the new password without showing it, so it must be run in a terminal. The old password and all of the user's sessions stop working at once. If the username is unknown or the password is invalid, the command fails and changes nothing.
+
+A reset does not lift login throttling: after too many failed logins, `POST /login` responds `429` until the 15 minutes end, even with the new password. It does not enable a disabled user either.
+
 ## Configuration
 
 Set through environment variables or `.env`. The server refuses to start if a value is invalid.
@@ -99,15 +112,17 @@ A username has 3-32 characters: Latin letters, digits, `.`, `_` or `-`. A passwo
 
 ## Commands
 
-| Command               | Description                                   |
-| --------------------- | --------------------------------------------- |
-| `npm run dev`         | Run from source and restart on changes        |
-| `npm run build`       | Compile to `dist/`                            |
-| `npm start`           | Run the compiled server                       |
-| `npm test`            | Run the tests                                 |
-| `npm run typecheck`   | Check types                                   |
-| `npm run lint`        | Run ESLint and check formatting               |
-| `npm run format`      | Format the code with Prettier                 |
-| `npm run db:generate` | Generate an SQL migration from schema changes |
+| Command                                    | Description                                   |
+| ------------------------------------------ | --------------------------------------------- |
+| `npm run dev`                              | Run from source and restart on changes        |
+| `npm run build`                            | Compile to `dist/`                            |
+| `npm start`                                | Run the compiled server                       |
+| `npm run reset-password -- <username>`     | Reset a password, from the compiled build     |
+| `npm run reset-password:dev -- <username>` | Reset a password, from source                 |
+| `npm test`                                 | Run the tests                                 |
+| `npm run typecheck`                        | Check types                                   |
+| `npm run lint`                             | Run ESLint and check formatting               |
+| `npm run format`                           | Format the code with Prettier                 |
+| `npm run db:generate`                      | Generate an SQL migration from schema changes |
 
 Tables are defined in `src/db/schema.ts`. After changing them, run `npm run db:generate` and commit the new files in `drizzle/`. The server applies migrations at startup.

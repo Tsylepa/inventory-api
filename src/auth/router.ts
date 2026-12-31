@@ -32,7 +32,7 @@ export function createLoginRouter(
       return;
     }
 
-    const user = await authenticate(db, username, password);
+    const authenticated = await authenticate(db, username, password);
     // Concurrent logins may have used up the attempts while this one was
     // checking the password. Its result must then stay unknown to the client.
     if (throttle.isBlocked(username)) {
@@ -40,7 +40,8 @@ export function createLoginRouter(
       return;
     }
     const token =
-      user && createSessionIfEnabled(db, user.id, readSessionCookie(req));
+      authenticated &&
+      createSessionIfCurrent(db, authenticated, readSessionCookie(req));
     if (!token) {
       throttle.recordFailure(username);
       res.status(401).json({ error: 'Invalid username or password' });
@@ -49,7 +50,7 @@ export function createLoginRouter(
 
     throttle.reset(username);
     setSessionCookie(res, token, { secure: cookieSecure });
-    res.json(user);
+    res.json(authenticated.user);
   });
 
   return router;
@@ -81,11 +82,14 @@ function respondBlocked(res: Response) {
     .json({ error: 'Too many failed login attempts, try again later' });
 }
 
+/** A user and the password hash that their password was checked against. */
+type Authenticated = { user: User; passwordHash: string };
+
 async function authenticate(
   db: Database,
   username: string,
   password: string,
-): Promise<User | undefined> {
+): Promise<Authenticated | undefined> {
   const found = db
     .select({ ...userColumns, passwordHash: users.passwordHash })
     .from(users)
@@ -97,26 +101,35 @@ async function authenticate(
     return;
   }
   const { passwordHash, ...user } = found;
-  if (await verifyPassword(password, passwordHash)) return user;
+  if (await verifyPassword(password, passwordHash)) {
+    return { user, passwordHash };
+  }
 }
 
 /**
- * Returns undefined for a disabled user. Checked only here, after the password,
- * because the user may be disabled while the password is being checked.
+ * Returns undefined if the user is disabled or their password has been reset.
+ * Checked only here, after the password, because either may happen while the
+ * password is being checked.
  */
-function createSessionIfEnabled(
+function createSessionIfCurrent(
   db: Database,
-  userId: number,
+  { user, passwordHash }: Authenticated,
   previousToken: string | undefined,
 ) {
   return db.transaction(
     (tx) => {
-      const enabled = tx
+      const current = tx
         .select({ id: users.id })
         .from(users)
-        .where(and(eq(users.id, userId), eq(users.disabled, false)))
+        .where(
+          and(
+            eq(users.id, user.id),
+            eq(users.disabled, false),
+            eq(users.passwordHash, passwordHash),
+          ),
+        )
         .get();
-      if (enabled) return createSession(tx, userId, previousToken);
+      if (current) return createSession(tx, user.id, previousToken);
     },
     { behavior: 'immediate' },
   );
