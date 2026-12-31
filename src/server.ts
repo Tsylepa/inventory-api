@@ -10,10 +10,16 @@ function exitWithError(error: unknown): never {
 }
 
 try {
-  const { port, databasePath, cookieSecure, administrator } = loadConfig();
+  const {
+    port,
+    databasePath,
+    cookieSecure,
+    registrationPageUrl,
+    administrator,
+  } = loadConfig();
   const db = openDatabase(databasePath);
   await ensureAdministrator(db, administrator);
-  const app = createApp(db, { cookieSecure });
+  const app = createApp(db, { cookieSecure, registrationPageUrl });
 
   app.listen(port, (error) => {
     if (error) exitWithError(error);

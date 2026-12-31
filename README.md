@@ -1,6 +1,6 @@
 # inventory-api
 
-Inventory management API for a small shop. Currently it has a health check and login; inventory endpoints are still to come.
+Inventory management API for a small shop. Currently it has a health check, login and registration by invitation; inventory endpoints are still to come.
 
 ## Setup
 
@@ -36,23 +36,41 @@ curl -i -b cookies.txt http://localhost:3000/me
 
 ## Authentication
 
-Every endpoint except `GET /health` and `POST /login` requires a session and responds `401` without one. Login sets a session cookie that lasts seven days, and `POST /logout` ends the current session. Any session can also be ended by deleting its row from the `sessions` table.
+Every endpoint except `GET /health`, `POST /login` and `POST /register` requires a session and responds `401` without one. Login and registration set a session cookie that lasts seven days, and `POST /logout` ends the current session. Any session can also be ended by deleting its row from the `sessions` table.
 
 After 5 failed logins for one username within 15 minutes, `POST /login` responds `429` for that username until the 15 minutes end, even with the correct password. Existing sessions keep working. The counters are kept in memory, so a restart clears them.
 
-Register new endpoints in `src/app.ts` after `requireSession` to protect them. Their handlers can read the logged-in user from `res.locals.user`.
+Register new endpoints in `src/app.ts` after `requireSession` to protect them. Their handlers can read the logged-in user from `res.locals.user`. Add `requireAdministrator` to a route that only the administrator may use; it responds `403` to an employee.
+
+### Inviting employees
+
+The administrator creates an invitation and passes its code on to the new employee:
+
+```sh
+curl -i -b cookies.txt -X POST http://localhost:3000/invitations
+```
+
+The code is shown only in this response, works once and expires after seven days. If `REGISTRATION_PAGE_URL` is set, the response also has a `link` to that page with the code in the fragment (`#code=...`).
+
+The employee registers with the code and is logged in at once:
+
+```sh
+curl -i -c employee.txt -H 'Content-Type: application/json' \
+  -d '{"code":"<code>","username":"worker","password":"<new password>"}' http://localhost:3000/register
+```
 
 ## Configuration
 
 Set through environment variables or `.env`. The server refuses to start if a value is invalid.
 
-| Variable         | Default               | Description                                                                   |
-| ---------------- | --------------------- | ----------------------------------------------------------------------------- |
-| `PORT`           | `3000`                | HTTP port                                                                     |
-| `DATABASE_PATH`  | `./data/inventory.db` | SQLite database file                                                          |
-| `COOKIE_SECURE`  | `true`                | `false` allows the session cookie over plain HTTP, for local development only |
-| `ADMIN_USERNAME` | none                  | Username of the administrator                                                 |
-| `ADMIN_PASSWORD` | none                  | Password of the administrator                                                 |
+| Variable                | Default               | Description                                                                                                  |
+| ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `PORT`                  | `3000`                | HTTP port                                                                                                    |
+| `DATABASE_PATH`         | `./data/inventory.db` | SQLite database file                                                                                         |
+| `COOKIE_SECURE`         | `true`                | `false` allows the session cookie over plain HTTP, for local development only                                |
+| `ADMIN_USERNAME`        | none                  | Username of the administrator                                                                                |
+| `ADMIN_PASSWORD`        | none                  | Password of the administrator                                                                                |
+| `REGISTRATION_PAGE_URL` | none                  | Frontend registration page, an `http` or `https` URL without a fragment. Without it invitations have no link |
 
 The administrator is created when the server starts and there is none in the database, so `ADMIN_USERNAME` and `ADMIN_PASSWORD` are required for the first start. After that they are ignored and can be removed.
 

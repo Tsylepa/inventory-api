@@ -1,7 +1,7 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lte, or } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { sessions, users } from '../db/schema.js';
+import { createSecret, hashSecret } from '../secrets.js';
 import { type User, userColumns } from '../users/user.js';
 
 export const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -16,7 +16,7 @@ export function createSession(
   userId: number,
   previousToken: string | undefined,
 ) {
-  const token = randomBytes(32).toString('base64url');
+  const token = createSecret();
   const now = Date.now();
 
   db.transaction((tx) => {
@@ -25,14 +25,14 @@ export function createSession(
         or(
           lte(sessions.expiresAt, new Date(now)),
           previousToken
-            ? eq(sessions.tokenHash, hashToken(previousToken))
+            ? eq(sessions.tokenHash, hashSecret(previousToken))
             : undefined,
         ),
       )
       .run();
     tx.insert(sessions)
       .values({
-        tokenHash: hashToken(token),
+        tokenHash: hashSecret(token),
         userId,
         expiresAt: new Date(now + sessionLifetimeMs),
       })
@@ -49,7 +49,7 @@ export function findSessionUser(db: Database, token: string): User | undefined {
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(
       and(
-        eq(sessions.tokenHash, hashToken(token)),
+        eq(sessions.tokenHash, hashSecret(token)),
         gt(sessions.expiresAt, new Date()),
       ),
     )
@@ -58,10 +58,6 @@ export function findSessionUser(db: Database, token: string): User | undefined {
 
 export function deleteSession(db: Database, token: string) {
   db.delete(sessions)
-    .where(eq(sessions.tokenHash, hashToken(token)))
+    .where(eq(sessions.tokenHash, hashSecret(token)))
     .run();
-}
-
-function hashToken(token: string) {
-  return createHash('sha256').update(token).digest('hex');
 }

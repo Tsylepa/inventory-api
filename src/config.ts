@@ -18,14 +18,32 @@ export function loadConfig() {
     );
   }
 
+  const registrationPageUrl = process.env.REGISTRATION_PAGE_URL;
+  if (
+    registrationPageUrl !== undefined &&
+    !isRegistrationPageUrl(registrationPageUrl)
+  ) {
+    throw new Error(
+      `REGISTRATION_PAGE_URL must be an http or https URL without a fragment, received "${registrationPageUrl}"`,
+    );
+  }
+
   return {
     port: Number(port),
     databasePath,
     cookieSecure: cookieSecure === 'true',
+    registrationPageUrl,
     // Validated only when there is no administrator yet.
     administrator: {
       username: process.env.ADMIN_USERNAME,
       password: process.env.ADMIN_PASSWORD,
     },
   };
+}
+
+/** The fragment must be free, because links put the invitation code there. */
+function isRegistrationPageUrl(value: string) {
+  return (
+    /^https?:\/\//i.test(value) && URL.canParse(value) && !value.includes('#')
+  );
 }
