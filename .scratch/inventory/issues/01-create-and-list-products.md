@@ -14,17 +14,17 @@ First, move the login and employee registration steps that the existing tests re
 
 ## Acceptance criteria
 
-- [ ] The repeated test setup is shared, and the existing tests still pass with their assertions unchanged.
-- [ ] `POST /products` responds 201 with `{ id, name, sku, unit, stock }`, where `stock` is `0`.
-- [ ] `name` is required, trimmed and has 1-200 characters. Two products may have the same name.
-- [ ] `sku` is required, has 1-64 characters (Latin letters, digits, `.`, `_`, `-`, `/`) and is stored and returned in upper case.
-- [ ] `unit` is required and is one of `pcs`, `kg`, `l`, `m`.
-- [ ] Invalid data responds 400 with an error that names the field.
-- [ ] An SKU that is already taken responds 409, also when it differs only by letter case.
-- [ ] `GET /products` responds 200 with all products, ordered by name in Ukrainian collation and then by SKU.
-- [ ] Both endpoints work for an employee and for the administrator, and respond 401 without a session.
-- [ ] The README describes both endpoints and no longer says that inventory endpoints are still to come.
-- [ ] Automated tests cover this behaviour.
+- [x] The repeated test setup is shared, and the existing tests still pass with their assertions unchanged.
+- [x] `POST /products` responds 201 with `{ id, name, sku, unit, stock }`, where `stock` is `0`.
+- [x] `name` is required, trimmed and has 1-200 characters. Two products may have the same name.
+- [x] `sku` is required, has 1-64 characters (Latin letters, digits, `.`, `_`, `-`, `/`) and is stored and returned in upper case.
+- [x] `unit` is required and is one of `pcs`, `kg`, `l`, `m`.
+- [x] Invalid data responds 400 with an error that names the field.
+- [x] An SKU that is already taken responds 409, also when it differs only by letter case.
+- [x] `GET /products` responds 200 with all products, ordered by name in Ukrainian collation and then by SKU.
+- [x] Both endpoints work for an employee and for the administrator, and respond 401 without a session.
+- [x] The README describes both endpoints and no longer says that inventory endpoints are still to come.
+- [x] Automated tests cover this behaviour.
 
 ## How to verify
 
