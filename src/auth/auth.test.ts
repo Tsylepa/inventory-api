@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp } from '../app.js';
-import { sessions } from '../db/schema.js';
+import { sessions, users } from '../db/schema.js';
 import { createTestDatabase } from '../test-database.js';
 import { ensureAdministrator } from '../users/administrator.js';
 
@@ -163,4 +163,89 @@ test('the cookie works over plain HTTP when Secure is turned off', async () => {
 
   expect(response.headers['set-cookie'][0]).toContain('HttpOnly');
   expect(response.headers['set-cookie'][0]).not.toContain('Secure');
+});
+
+function logout(cookie: string) {
+  return request(app).post('/logout').set('Cookie', cookie);
+}
+
+test('logout ends only the current session and clears the cookie', async () => {
+  const tablet = await loginCookie();
+  const computer = await loginCookie();
+
+  const response = await logout(tablet);
+
+  expect(response.status).toBe(204);
+  const [value, ...attributes] = response.headers['set-cookie'][0].split('; ');
+  expect(value).toBe('session=');
+  expect(attributes).toEqual(
+    expect.arrayContaining([
+      'Path=/',
+      'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+      'HttpOnly',
+      'Secure',
+      'SameSite=Strict',
+    ]),
+  );
+  expect((await me(tablet)).status).toBe(401);
+  expect((await me(computer)).status).toBe(200);
+});
+
+test('logout without a valid session responds 401', async () => {
+  const cookie = await loginCookie();
+  await logout(cookie);
+
+  expect((await logout(cookie)).status).toBe(401);
+  expect((await logout('')).status).toBe(401);
+});
+
+test('logging in again replaces the session of the same browser', async () => {
+  const previous = await loginCookie();
+  const otherDevice = await loginCookie();
+
+  const response = await login().set('Cookie', previous);
+
+  expect((await me(cookieFrom(response))).status).toBe(200);
+  expect((await me(previous)).status).toBe(401);
+  expect((await me(otherDevice)).status).toBe(200);
+});
+
+test('a failed login keeps the current session', async () => {
+  const cookie = await loginCookie();
+
+  const response = await login({ ...credentials, password: 'wrong' }).set(
+    'Cookie',
+    cookie,
+  );
+
+  expect(response.status).toBe(401);
+  expect((await me(cookie)).status).toBe(200);
+});
+
+// Removal of expired sessions is not visible through the API, so this test
+// looks at the table.
+test('login removes the expired sessions of all users', async () => {
+  const [employee] = database.db
+    .insert(users)
+    .values({ username: 'worker', passwordHash: 'unused', role: 'employee' })
+    .returning()
+    .all();
+  database.db
+    .insert(sessions)
+    .values([
+      { tokenHash: 'expired-1', userId: 1, expiresAt: new Date(0) },
+      { tokenHash: 'expired-2', userId: employee.id, expiresAt: new Date(0) },
+      {
+        tokenHash: 'active',
+        userId: employee.id,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    ])
+    .run();
+
+  await loginCookie();
+
+  const remaining = database.db.select().from(sessions).all();
+  expect(remaining).toHaveLength(2);
+  expect(remaining.map((session) => session.tokenHash)).toContain('active');
 });

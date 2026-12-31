@@ -5,8 +5,12 @@ import { users } from '../db/schema.js';
 import { normalizeUsername } from '../users/credentials.js';
 import { hashPassword, verifyPassword } from '../users/password.js';
 import { type User, userColumns } from '../users/user.js';
-import { setSessionCookie } from './cookie.js';
-import { createSession } from './sessions.js';
+import {
+  clearSessionCookie,
+  readSessionCookie,
+  setSessionCookie,
+} from './cookie.js';
+import { createSession, deleteSession } from './sessions.js';
 
 export function createLoginRouter(
   db: Database,
@@ -27,7 +31,7 @@ export function createLoginRouter(
       return;
     }
 
-    const token = createSession(db, user.id);
+    const token = createSession(db, user.id, readSessionCookie(req));
     setSessionCookie(res, token, { secure: cookieSecure });
     res.json(user);
   });
@@ -35,8 +39,18 @@ export function createLoginRouter(
   return router;
 }
 
-export function createCurrentUserRouter() {
+/** Endpoints for the logged-in user. Must be registered after requireSession. */
+export function createSessionRouter(
+  db: Database,
+  { cookieSecure }: { cookieSecure: boolean },
+) {
   const router = Router();
+
+  router.post('/logout', (req, res) => {
+    deleteSession(db, readSessionCookie(req)!);
+    clearSessionCookie(res, { secure: cookieSecure });
+    res.status(204).end();
+  });
 
   router.get('/me', (_req, res) => {
     res.json(res.locals.user);

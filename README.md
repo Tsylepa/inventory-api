@@ -36,7 +36,7 @@ curl -i -b cookies.txt http://localhost:3000/me
 
 ## Authentication
 
-Every endpoint except `GET /health` and `POST /login` requires a session and responds `401` without one. Login sets a session cookie that lasts seven days. Deleting a row from the `sessions` table ends that session.
+Every endpoint except `GET /health` and `POST /login` requires a session and responds `401` without one. Login sets a session cookie that lasts seven days, and `POST /logout` ends the current session. Any session can also be ended by deleting its row from the `sessions` table.
 
 Register new endpoints in `src/app.ts` after `requireSession` to protect them. Their handlers can read the logged-in user from `res.locals.user`.
 
