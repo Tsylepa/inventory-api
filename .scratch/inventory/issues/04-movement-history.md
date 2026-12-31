@@ -1,6 +1,6 @@
 # 04: View a product's movement history
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -14,15 +14,15 @@ This ticket does not depend on issues (03). If they are already implemented, the
 
 ## Acceptance criteria
 
-- [ ] `GET /products/:id/movements` responds 200 with all movements of the product, from the most recently recorded.
-- [ ] Each movement has the same shape as in the response to recording it.
-- [ ] Movements recorded at the same millisecond are still in the reverse order of recording.
-- [ ] Movements of other products are not included.
-- [ ] Movements of a disabled user still show their `id` and `username`.
-- [ ] A product without movements responds with an empty list, and an unknown product responds 404.
-- [ ] The endpoint works for both roles and responds 401 without a session.
-- [ ] The README describes the endpoint.
-- [ ] Automated tests cover this behaviour.
+- [x] `GET /products/:id/movements` responds 200 with all movements of the product, from the most recently recorded.
+- [x] Each movement has the same shape as in the response to recording it.
+- [x] Movements recorded at the same millisecond are still in the reverse order of recording.
+- [x] Movements of other products are not included.
+- [x] Movements of a disabled user still show their `id` and `username`.
+- [x] A product without movements responds with an empty list, and an unknown product responds 404.
+- [x] The endpoint works for both roles and responds 401 without a session.
+- [x] The README describes the endpoint.
+- [x] Automated tests cover this behaviour.
 
 ## How to verify
 
