@@ -249,3 +249,74 @@ test('login removes the expired sessions of all users', async () => {
   expect(remaining).toHaveLength(2);
   expect(remaining.map((session) => session.tokenHash)).toContain('active');
 });
+
+async function failLogin(times: number, username = credentials.username) {
+  for (let attempt = 0; attempt < times; attempt++) {
+    const response = await login({ username, password: 'wrong' });
+    expect(response.status).toBe(401);
+  }
+}
+
+test('five failed logins block the username until 15 minutes have passed', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
+  await failLogin(1);
+  vi.setSystemTime(new Date('2030-01-01T00:10:00Z'));
+  await failLogin(4);
+
+  const blocked = await login();
+  expect(blocked.status).toBe(429);
+  expect(blocked.body).toEqual({ error: expect.any(String) });
+  expect(blocked.headers['set-cookie']).toBeUndefined();
+
+  vi.setSystemTime(new Date('2030-01-01T00:14:59Z'));
+  expect((await login()).status).toBe(429);
+
+  vi.setSystemTime(new Date('2030-01-01T00:15:00Z'));
+  expect((await login()).status).toBe(200);
+});
+
+test('concurrent logins cannot get around the limit', async () => {
+  const guesses = await Promise.all(
+    Array.from({ length: 12 }, () =>
+      login({ ...credentials, password: 'wrong' }),
+    ),
+  );
+
+  const statuses = guesses.map((response) => response.status);
+  expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+  expect(statuses.filter((status) => status === 429)).toHaveLength(7);
+});
+
+test('a successful login resets the failed attempts', async () => {
+  await failLogin(4);
+  expect((await login()).status).toBe(200);
+
+  await failLogin(5);
+  expect((await login()).status).toBe(429);
+});
+
+test('usernames are limited separately, ignoring letter case', async () => {
+  await failLogin(3, 'boss');
+  await failLogin(2, 'BOSS');
+  expect((await login({ ...credentials, username: 'bOSS' })).status).toBe(429);
+
+  await failLogin(1, 'worker');
+});
+
+test('an unknown username is limited like an existing one', async () => {
+  await failLogin(5);
+  await failLogin(5, 'nobody');
+
+  const existing = await login();
+  const unknown = await login({ ...credentials, username: 'nobody' });
+  expect(unknown.status).toBe(429);
+  expect(unknown.body).toEqual(existing.body);
+});
+
+test('existing sessions of a blocked user keep working', async () => {
+  const cookie = await loginCookie();
+  await failLogin(5);
+  expect((await login()).status).toBe(429);
+
+  expect((await me(cookie)).status).toBe(200);
+});

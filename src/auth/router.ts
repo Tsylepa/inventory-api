@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import express, { Router } from 'express';
+import express, { type Response, Router } from 'express';
 import type { Database } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { normalizeUsername } from '../users/credentials.js';
@@ -10,6 +10,7 @@ import {
   readSessionCookie,
   setSessionCookie,
 } from './cookie.js';
+import { createLoginThrottle } from './login-throttle.js';
 import { createSession, deleteSession } from './sessions.js';
 
 export function createLoginRouter(
@@ -17,6 +18,7 @@ export function createLoginRouter(
   { cookieSecure }: { cookieSecure: boolean },
 ) {
   const router = Router();
+  const throttle = createLoginThrottle();
 
   router.post('/login', express.json(), async (req, res) => {
     const { username, password } = req.body ?? {};
@@ -25,12 +27,25 @@ export function createLoginRouter(
       return;
     }
 
+    if (throttle.isBlocked(username)) {
+      respondBlocked(res);
+      return;
+    }
+
     const user = await authenticate(db, username, password);
+    // Concurrent logins may have used up the attempts while this one was
+    // checking the password. Its result must then stay unknown to the client.
+    if (throttle.isBlocked(username)) {
+      respondBlocked(res);
+      return;
+    }
     if (!user) {
+      throttle.recordFailure(username);
       res.status(401).json({ error: 'Invalid username or password' });
       return;
     }
 
+    throttle.reset(username);
     const token = createSession(db, user.id, readSessionCookie(req));
     setSessionCookie(res, token, { secure: cookieSecure });
     res.json(user);
@@ -57,6 +72,12 @@ export function createSessionRouter(
   });
 
   return router;
+}
+
+function respondBlocked(res: Response) {
+  res
+    .status(429)
+    .json({ error: 'Too many failed login attempts, try again later' });
 }
 
 async function authenticate(
