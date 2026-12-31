@@ -1,6 +1,7 @@
 import express, { type RequestHandler, Router } from 'express';
 import type { Database } from '../db/client.js';
 import {
+  listMovements,
   type MovementDetails,
   type MovementType,
   recordMovement,
@@ -21,6 +22,15 @@ export function createMovementRouter(db: Database) {
     express.json(),
     createRecordHandler(db, 'issue'),
   );
+
+  router.get('/products/:id/movements', (req, res) => {
+    const history = listMovements(db, Number(req.params.id));
+    if (!history) {
+      res.status(404).json({ error: 'No such product' });
+      return;
+    }
+    res.json(history);
+  });
 
   return router;
 }

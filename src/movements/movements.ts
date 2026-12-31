@@ -1,6 +1,6 @@
-import { eq, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
-import { movements, products } from '../db/schema.js';
+import { movements, products, users } from '../db/schema.js';
 import type { User } from '../users/user.js';
 
 /** The stock of a product as an aggregate over its movements. */
@@ -68,6 +68,35 @@ export function recordMovement(
     },
     { behavior: 'immediate' },
   );
+}
+
+/**
+ * Lists the movements of a product, from the most recently recorded. Returns
+ * undefined if there is no such product.
+ */
+export function listMovements(db: Database, productId: number) {
+  const product = db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.id, productId))
+    .get();
+  if (!product) return undefined;
+
+  // Ids grow in the order of recording, while times can repeat.
+  return db
+    .select({
+      id: movements.id,
+      type: movements.type,
+      quantity: movements.quantity,
+      note: movements.note,
+      recordedAt: movements.recordedAt,
+      recordedBy: { id: users.id, username: users.username },
+    })
+    .from(movements)
+    .innerJoin(users, eq(users.id, movements.recordedBy))
+    .where(eq(movements.productId, productId))
+    .orderBy(desc(movements.id))
+    .all();
 }
 
 function findStock(db: Pick<Database, 'select'>, productId: number) {

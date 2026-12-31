@@ -79,6 +79,12 @@ function recordIssue(
     .send(body);
 }
 
+function listMovements(productId: number | string, cookie = employeeCookie) {
+  return request(app)
+    .get(`/products/${productId}/movements`)
+    .set('Cookie', cookie);
+}
+
 test('a receipt is recorded with its author and time and adds to the stock', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
   employeeCookie = await loginCookie(app, employee);
@@ -358,4 +364,74 @@ test('the administrator can record an issue, but nobody without a session', asyn
 
   expect((await recordIssue(apples, { quantity: 1 }, '')).status).toBe(401);
   expect(await listStock()).toEqual({ 'AP-1': 2 });
+});
+
+test('the history has all movements of the product, from the most recently recorded', async () => {
+  // The clock stands still, so all movements have the same time.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
+  employeeCookie = await loginCookie(app, employee);
+  administratorCookie = await loginCookie(app);
+  const cable = await createProduct({ name: 'Дріт', sku: 'WR-1', unit: 'm' });
+
+  const first = await recordReceipt(apples, { quantity: 1.25, note: 'First' });
+  await recordReceipt(cable, { quantity: 7 });
+  const second = await recordIssue(apples, { quantity: 0.5 });
+  const third = await recordReceipt(
+    apples,
+    { quantity: 3 },
+    administratorCookie,
+  );
+
+  const response = await listMovements(apples);
+
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual([
+    third.body.movement,
+    second.body.movement,
+    first.body.movement,
+  ]);
+  expect(response.body[2]).toEqual({
+    id: expect.any(Number),
+    type: 'receipt',
+    quantity: 1.25,
+    note: 'First',
+    recordedAt: '2030-01-01T00:00:00.000Z',
+    recordedBy: { id: employeeId, username: 'worker' },
+  });
+});
+
+test('the history of a product without movements is empty, and of an unknown product responds 404', async () => {
+  const empty = await listMovements(apples);
+  expect(empty.status).toBe(200);
+  expect(empty.body).toEqual([]);
+
+  for (const id of [999, 'unknown']) {
+    const response = await listMovements(id);
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: expect.any(String) });
+  }
+});
+
+test('the history still shows the author of a movement after they are disabled', async () => {
+  await recordReceipt(apples, { quantity: 1 });
+  const disabled = await request(app)
+    .post(`/users/${employeeId}/disable`)
+    .set('Cookie', administratorCookie);
+  expect(disabled.status).toBe(204);
+
+  const response = await listMovements(apples, administratorCookie);
+
+  expect(response.status).toBe(200);
+  expect(response.body).toHaveLength(1);
+  expect(response.body[0].recordedBy).toEqual({
+    id: employeeId,
+    username: 'worker',
+  });
+});
+
+test('the history is closed to anyone without a session', async () => {
+  const response = await listMovements(apples, '');
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: expect.any(String) });
 });

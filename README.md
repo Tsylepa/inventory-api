@@ -1,6 +1,6 @@
 # inventory-api
 
-Inventory management API for a small shop. It has a health check, login, registration by invitation, products, receipts and issues.
+Inventory management API for a small shop. It has a health check, login, registration by invitation, products, receipts, issues and movement history.
 
 ## Setup
 
@@ -145,6 +145,16 @@ curl -i -b cookies.txt -H 'Content-Type: application/json' \
 The fields, their rules, the response and the `400` and `404` errors are the same as for a receipt, except that `type` is `issue`. The `quantity` is positive here too, and `stock` is the stock after the issue.
 
 An issue may take all of the stock, but not more. One that exceeds it responds `409` with `{ error, stock }`, where `stock` is the current stock, and nothing is recorded.
+
+### Viewing the history
+
+Any user can see all movements of a product and who recorded them:
+
+```sh
+curl -i -b cookies.txt http://localhost:3000/products/<id>/movements
+```
+
+It responds `200` with a list of movements, from the most recently recorded. Each has the same fields as in the response to recording it. Movements of a disabled user keep showing their author. The list is empty if the product has no movements, and an unknown product responds `404`.
 
 ### Correcting a mistake
 
