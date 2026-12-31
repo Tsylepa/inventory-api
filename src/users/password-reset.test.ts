@@ -2,11 +2,16 @@ import request from 'supertest';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../app.js';
 import { createTestDatabase } from '../test-database.js';
+import {
+  administrator,
+  cookieFrom,
+  employee,
+  loginCookie,
+  registerEmployee,
+} from '../test-users.js';
 import { ensureAdministrator } from './administrator.js';
 import { resetPassword } from './password-reset.js';
 
-const administrator = { username: 'boss', password: 'correct horse battery' };
-const employee = { username: 'worker', password: 'a long enough password' };
 const newPassword = 'a brand new password';
 
 let database: ReturnType<typeof createTestDatabase>;
@@ -18,26 +23,13 @@ beforeEach(async () => {
   database = createTestDatabase();
   await ensureAdministrator(database.db, administrator);
   app = createApp(database.db);
-  administratorCookie = cookieFrom(await login(administrator));
-
-  const invitation = await request(app)
-    .post('/invitations')
-    .set('Cookie', administratorCookie);
-  const registered = await request(app)
-    .post('/register')
-    .send({ ...employee, code: invitation.body.code });
-  expect(registered.status).toBe(201);
-  employeeCookie = cookieFrom(registered);
+  administratorCookie = await loginCookie(app);
+  employeeCookie = cookieFrom(await registerEmployee(app, administratorCookie));
 });
 afterEach(() => database.cleanup());
 
 function login(body: object) {
   return request(app).post('/login').send(body);
-}
-
-/** Returns an empty string if the response sets no cookie. */
-function cookieFrom(response: request.Response): string {
-  return response.headers['set-cookie']?.[0].split(';')[0] ?? '';
 }
 
 async function meStatus(cookie: string) {

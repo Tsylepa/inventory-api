@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { sessions, users } from '../db/schema.js';
 import { createTestDatabase } from '../test-database.js';
+import { cookieFrom, loginCookie as loginCookieFor } from '../test-users.js';
 import { ensureAdministrator } from '../users/administrator.js';
 
 const credentials = { username: 'Boss', password: 'correct horse battery' };
@@ -25,15 +26,8 @@ function login(body: object = credentials) {
   return request(app).post('/login').send(body);
 }
 
-function cookieFrom(response: request.Response) {
-  return response.headers['set-cookie'][0].split(';')[0];
-}
-
-/** Logs in and returns the `name=value` part of the session cookie. */
-async function loginCookie() {
-  const response = await login();
-  expect(response.status).toBe(200);
-  return cookieFrom(response);
+function loginCookie() {
+  return loginCookieFor(app, credentials);
 }
 
 function me(cookie: string) {

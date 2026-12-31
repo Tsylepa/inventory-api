@@ -3,9 +3,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { invitations, sessions } from '../db/schema.js';
 import { createTestDatabase } from '../test-database.js';
+import {
+  administrator,
+  cookieFrom,
+  loginCookie as loginCookieFor,
+} from '../test-users.js';
 import { ensureAdministrator } from '../users/administrator.js';
-
-const administrator = { username: 'boss', password: 'correct horse battery' };
 
 let database: ReturnType<typeof createTestDatabase>;
 let app: ReturnType<typeof createApp>;
@@ -22,14 +25,8 @@ afterEach(() => {
   database.cleanup();
 });
 
-function cookieFrom(response: request.Response) {
-  return response.headers['set-cookie'][0].split(';')[0];
-}
-
-async function loginCookie() {
-  const response = await request(app).post('/login').send(administrator);
-  expect(response.status).toBe(200);
-  return cookieFrom(response);
+function loginCookie() {
+  return loginCookieFor(app);
 }
 
 function invite(cookie = administratorCookie) {

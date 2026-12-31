@@ -2,10 +2,13 @@ import request from 'supertest';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../app.js';
 import { createTestDatabase } from '../test-database.js';
+import {
+  administrator,
+  cookieFrom,
+  employee,
+  registerEmployee,
+} from '../test-users.js';
 import { ensureAdministrator } from './administrator.js';
-
-const administrator = { username: 'boss', password: 'correct horse battery' };
-const employee = { username: 'worker', password: 'a long enough password' };
 
 let database: ReturnType<typeof createTestDatabase>;
 let app: ReturnType<typeof createApp>;
@@ -23,13 +26,7 @@ beforeEach(async () => {
   administratorId = loggedIn.body.id;
   administratorCookie = cookieFrom(loggedIn);
 
-  const invitation = await request(app)
-    .post('/invitations')
-    .set('Cookie', administratorCookie);
-  const registered = await request(app)
-    .post('/register')
-    .send({ ...employee, code: invitation.body.code });
-  expect(registered.status).toBe(201);
+  const registered = await registerEmployee(app, administratorCookie);
   employeeId = registered.body.id;
   employeeCookie = cookieFrom(registered);
 });
@@ -39,10 +36,6 @@ afterEach(() => {
 
 function login(body: object) {
   return request(app).post('/login').send(body);
-}
-
-function cookieFrom(response: request.Response) {
-  return response.headers['set-cookie'][0].split(';')[0];
 }
 
 function listUsers(cookie = administratorCookie) {
@@ -106,7 +99,7 @@ test('disabling a user during their login leaves them without a session', async 
   ]);
 
   expect(disabled.status).toBe(204);
-  const cookie = loggedIn.headers['set-cookie']?.[0].split(';')[0] ?? '';
+  const cookie = cookieFrom(loggedIn);
   expect((await me(cookie)).status).toBe(401);
 });
 
