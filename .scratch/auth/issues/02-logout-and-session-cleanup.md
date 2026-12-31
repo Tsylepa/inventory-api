@@ -1,6 +1,6 @@
 # 02: Logout and session cleanup
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Authentication](../spec.md)
 
@@ -12,13 +12,13 @@ A user can log out on the current device without affecting other devices. Loggin
 
 ## Acceptance criteria
 
-- [ ] `POST /logout` deletes the current session, clears the cookie and responds 204.
-- [ ] `POST /logout` without a valid session responds 401.
-- [ ] The user's sessions on other devices keep working after logout.
-- [ ] A successful login deletes the session that the request's cookie pointed to. A failed login leaves it working.
-- [ ] A successful login deletes all expired sessions of all users.
-- [ ] Session creation and this cleanup are one shared operation that registration can reuse.
-- [ ] Automated tests cover this behaviour. Removal of expired rows cannot be observed through the API, so checking the database directly is acceptable there.
+- [x] `POST /logout` deletes the current session, clears the cookie and responds 204.
+- [x] `POST /logout` without a valid session responds 401.
+- [x] The user's sessions on other devices keep working after logout.
+- [x] A successful login deletes the session that the request's cookie pointed to. A failed login leaves it working.
+- [x] A successful login deletes all expired sessions of all users.
+- [x] Session creation and this cleanup are one shared operation that registration can reuse.
+- [x] Automated tests cover this behaviour. Removal of expired rows cannot be observed through the API, so checking the database directly is acceptable there.
 
 ## How to verify
 
