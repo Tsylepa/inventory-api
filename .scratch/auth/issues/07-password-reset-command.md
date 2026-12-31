@@ -1,6 +1,6 @@
 # 07: Password reset from the command line
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Authentication](../spec.md)
 
@@ -12,13 +12,13 @@ An operator with access to the server can reset any user's password, including t
 
 ## Acceptance criteria
 
-- [ ] A command takes a username, case-insensitively, and reads the new password from a hidden prompt. The password is never accepted as an argument.
-- [ ] A successful reset replaces the password and deletes all of the user's sessions. Other users' sessions keep working.
-- [ ] A password that breaks the usual rules or an unknown username makes the command fail with a clear message and a non-zero exit code. Nothing changes.
-- [ ] The command needs only the database path, not the administrator variables.
-- [ ] It works while the server is running, both from source and from the compiled build.
-- [ ] The README describes the command, and notes that it does not lift login throttling.
-- [ ] Automated tests call the reset operation directly and check the result through HTTP login. The hidden prompt needs no automated test.
+- [x] A command takes a username, case-insensitively, and reads the new password from a hidden prompt. The password is never accepted as an argument.
+- [x] A successful reset replaces the password and deletes all of the user's sessions. Other users' sessions keep working.
+- [x] A password that breaks the usual rules or an unknown username makes the command fail with a clear message and a non-zero exit code. Nothing changes.
+- [x] The command needs only the database path, not the administrator variables.
+- [x] It works while the server is running, both from source and from the compiled build.
+- [x] The README describes the command, and notes that it does not lift login throttling.
+- [x] Automated tests call the reset operation directly and check the result through HTTP login. The hidden prompt needs no automated test.
 
 ## How to verify
 
