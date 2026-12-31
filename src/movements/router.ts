@@ -1,21 +1,44 @@
-import express, { Router } from 'express';
+import express, { type RequestHandler, Router } from 'express';
 import type { Database } from '../db/client.js';
-import { type MovementDetails, recordReceipt } from './movements.js';
+import {
+  type MovementDetails,
+  type MovementType,
+  recordMovement,
+} from './movements.js';
 import { noteProblem, quantityProblem } from './validation.js';
 
 /** Must be registered after requireSession. */
 export function createMovementRouter(db: Database) {
   const router = Router();
 
-  router.post('/products/:id/receipts', express.json(), (req, res) => {
+  router.post(
+    '/products/:id/receipts',
+    express.json(),
+    createRecordHandler(db, 'receipt'),
+  );
+  router.post(
+    '/products/:id/issues',
+    express.json(),
+    createRecordHandler(db, 'issue'),
+  );
+
+  return router;
+}
+
+function createRecordHandler(
+  db: Database,
+  type: MovementType,
+): RequestHandler<{ id: string }> {
+  return (req, res) => {
     const { details, error } = parseMovementDetails(req.body);
     if (error !== undefined) {
       res.status(400).json({ error });
       return;
     }
 
-    const { refusal, ...recorded } = recordReceipt(
+    const { refusal, ...recorded } = recordMovement(
       db,
+      type,
       Number(req.params.id),
       details,
       res.locals.user,
@@ -30,10 +53,12 @@ export function createMovementRouter(db: Database) {
       });
       return;
     }
+    if (refusal === 'not enough stock') {
+      res.status(409).json({ error: 'Not enough stock', ...recorded });
+      return;
+    }
     res.status(201).json(recorded);
-  });
-
-  return router;
+  };
 }
 
 /** Returns normalized details, or an error that names the invalid field. */

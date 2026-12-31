@@ -1,6 +1,6 @@
 # inventory-api
 
-Inventory management API for a small shop. It has a health check, login, registration by invitation, products and receipts.
+Inventory management API for a small shop. It has a health check, login, registration by invitation, products, receipts and issues.
 
 ## Setup
 
@@ -132,6 +132,25 @@ It responds `201` with `{ movement, stock }`, where `stock` is the stock after t
 | `note`     | Optional. Text of up to 500 characters without the surrounding spaces, which are removed. `null` in the response if missing or empty |
 
 Invalid data responds `400` and is never rounded. An unknown product responds `404`.
+
+### Recording issues
+
+Any user can record an issue, which takes from the product's stock for any reason, such as sale, damage or loss:
+
+```sh
+curl -i -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"quantity":0.5,"note":"Sold"}' http://localhost:3000/products/<id>/issues
+```
+
+The fields, their rules, the response and the `400` and `404` errors are the same as for a receipt, except that `type` is `issue`. The `quantity` is positive here too, and `stock` is the stock after the issue.
+
+An issue may take all of the stock, but not more. One that exceeds it responds `409` with `{ error, stock }`, where `stock` is the current stock, and nothing is recorded.
+
+### Correcting a mistake
+
+Movements cannot be edited or deleted. Correct a mistaken one by recording the opposite movement with the same quantity, then record the right one. For example, if a receipt of 10 was recorded instead of 1, record an issue of 10 and a receipt of 1. Use the note to explain the correction.
+
+If part of a mistaken receipt has already been issued, the stock may be too low to issue its whole quantity. In that case, record the right receipt first.
 
 ## Configuration
 

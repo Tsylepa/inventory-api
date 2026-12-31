@@ -17,12 +17,15 @@ export type MovementDetails = Pick<
   'quantity' | 'note'
 >;
 
+export type MovementType = (typeof movements.$inferSelect)['type'];
+
 /**
- * Records a receipt and returns it with the stock after it, or returns why it
+ * Records a movement and returns it with the stock after it, or returns why it
  * was refused.
  */
-export function recordReceipt(
+export function recordMovement(
   db: Database,
+  type: MovementType,
   productId: number,
   { quantity, note }: MovementDetails,
   user: User,
@@ -38,12 +41,18 @@ export function recordReceipt(
       if (product.unit === 'pcs' && !Number.isInteger(quantity)) {
         return { refusal: 'fractional pieces' } as const;
       }
+      if (type === 'issue') {
+        const stock = findStock(tx, productId);
+        if (quantity > stock) {
+          return { refusal: 'not enough stock', stock } as const;
+        }
+      }
 
-      const { id, type, recordedAt } = tx
+      const { id, recordedAt } = tx
         .insert(movements)
         .values({
           productId,
-          type: 'receipt',
+          type,
           quantity,
           note,
           recordedAt: new Date(),

@@ -68,6 +68,17 @@ function recordReceipt(
     .send(body);
 }
 
+function recordIssue(
+  productId: number | string,
+  body: object,
+  cookie = employeeCookie,
+) {
+  return request(app)
+    .post(`/products/${productId}/issues`)
+    .set('Cookie', cookie)
+    .send(body);
+}
+
 test('a receipt is recorded with its author and time and adds to the stock', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
   employeeCookie = await loginCookie(app, employee);
@@ -219,4 +230,132 @@ test('the administrator can record a receipt, but nobody without a session', asy
 
   expect((await recordReceipt(apples, { quantity: 1 }, '')).status).toBe(401);
   expect(await listStock()).toEqual({ 'AP-1': 1 });
+});
+
+test('an issue is recorded with its author and time and takes from the stock', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-01T00:00:00Z') });
+  employeeCookie = await loginCookie(app, employee);
+  await recordReceipt(apples, { quantity: 10 });
+
+  const response = await recordIssue(apples, { quantity: 4.5, note: ' Sold ' });
+
+  expect(response.status).toBe(201);
+  expect(response.body).toEqual({
+    movement: {
+      id: expect.any(Number),
+      type: 'issue',
+      quantity: 4.5,
+      note: 'Sold',
+      recordedAt: '2030-01-01T00:00:00.000Z',
+      recordedBy: { id: employeeId, username: 'worker' },
+    },
+    stock: 5.5,
+  });
+  expect(await listStock()).toEqual({ 'AP-1': 5.5 });
+});
+
+test('an issue that exceeds the stock responds 409 with the stock and is not recorded', async () => {
+  const unstocked = await recordIssue(apples, { quantity: 1 });
+  expect(unstocked.status).toBe(409);
+  expect(unstocked.body).toEqual({ error: expect.any(String), stock: 0 });
+
+  await recordReceipt(apples, { quantity: 6 });
+  const response = await recordIssue(apples, { quantity: 6.001 });
+
+  expect(response.status).toBe(409);
+  expect(response.body).toEqual({ error: expect.any(String), stock: 6 });
+  expect(await listStock()).toEqual({ 'AP-1': 6 });
+});
+
+test('issuing exactly all of the stock leaves zero', async () => {
+  await recordReceipt(apples, { quantity: 0.1 });
+  await recordReceipt(apples, { quantity: 0.2 });
+
+  const response = await recordIssue(apples, { quantity: 0.3 });
+
+  expect(response.status).toBe(201);
+  expect(response.body.stock).toBe(0);
+  expect(await listStock()).toEqual({ 'AP-1': 0 });
+});
+
+test('only the stock of the issued product counts', async () => {
+  const cable = await createProduct({ name: 'Дріт', sku: 'WR-1', unit: 'm' });
+  await recordReceipt(cable, { quantity: 5 });
+
+  const response = await recordIssue(apples, { quantity: 1 });
+
+  expect(response.status).toBe(409);
+  expect(response.body.stock).toBe(0);
+  expect(await listStock()).toEqual({ 'AP-1': 0, 'WR-1': 5 });
+});
+
+test('simultaneous issues never take more than the stock', async () => {
+  await recordReceipt(apples, { quantity: 10 });
+
+  const responses = await Promise.all(
+    Array.from({ length: 5 }, () => recordIssue(apples, { quantity: 4 })),
+  );
+
+  expect(responses.map(({ status }) => status).sort()).toEqual([
+    201, 201, 409, 409, 409,
+  ]);
+  expect(await listStock()).toEqual({ 'AP-1': 2 });
+});
+
+test.each([
+  ['no quantity', { quantity: undefined }, 'quantity'],
+  ['a negative quantity', { quantity: -1 }, 'quantity'],
+  ['four decimal places', { quantity: 1.2345 }, 'quantity'],
+  ['a note that is too long', { note: 'я'.repeat(501) }, 'note'],
+])(
+  'an issue with %s responds 400 and is not recorded',
+  async (_case, fields, field) => {
+    await recordReceipt(apples, { quantity: 10 });
+
+    const response = await recordIssue(apples, { quantity: 1, ...fields });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: expect.stringMatching(new RegExp(`^${field} `)),
+    });
+    expect(await listStock()).toEqual({ 'AP-1': 10 });
+  },
+);
+
+test('a product measured in pieces is issued only in whole quantities', async () => {
+  const screws = await createProduct({
+    name: 'Гвинти',
+    sku: 'SC-1',
+    unit: 'pcs',
+  });
+  await recordReceipt(screws, { quantity: 2 });
+
+  const response = await recordIssue(screws, { quantity: 1.5 });
+
+  expect(response.status).toBe(400);
+  expect(response.body).toEqual({ error: expect.stringMatching(/^quantity /) });
+  expect(await listStock()).toEqual({ 'AP-1': 0, 'SC-1': 2 });
+});
+
+test('an issue of an unknown product responds 404', async () => {
+  for (const id of [999, 'unknown']) {
+    const response = await recordIssue(id, { quantity: 1 });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: expect.any(String) });
+  }
+});
+
+test('the administrator can record an issue, but nobody without a session', async () => {
+  await recordReceipt(apples, { quantity: 3 });
+
+  const response = await recordIssue(
+    apples,
+    { quantity: 1 },
+    administratorCookie,
+  );
+  expect(response.status).toBe(201);
+  expect(response.body.movement.recordedBy.username).toBe('boss');
+
+  expect((await recordIssue(apples, { quantity: 1 }, '')).status).toBe(401);
+  expect(await listStock()).toEqual({ 'AP-1': 2 });
 });
