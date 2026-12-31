@@ -1,6 +1,6 @@
 # 04: Employee registration by invitation
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Authentication](../spec.md)
 
@@ -12,18 +12,18 @@ The administrator creates an invitation and receives a code and, if configured, 
 
 ## Acceptance criteria
 
-- [ ] `POST /invitations` responds 201 with `id`, `code` and `expiresAt` for the administrator, 403 for an employee and 401 without a session.
-- [ ] If `REGISTRATION_PAGE_URL` is set, the response also has a `link` with the code in the URL fragment. Otherwise there is no `link`. An invalid URL stops the server from starting.
-- [ ] The code is a random secret as strong as a session token, and the database stores only its SHA-256 hash.
-- [ ] `POST /register` with a valid code creates an employee, sets the session cookie and responds 201 with `id`, `username` and `role`.
-- [ ] Registration cleans up sessions in the same way as login.
-- [ ] A malformed body or a username or password that breaks the rules responds 400 and does not use up the invitation.
-- [ ] An unknown, used or expired code responds with the same 403. The code is checked before the username.
-- [ ] A taken username, compared case-insensitively, responds 409 and does not use up the invitation.
-- [ ] An invitation works once, even with concurrent registrations, and expires after seven days.
-- [ ] `POST /register` works without a session and with an invalid cookie.
-- [ ] The README and the example environment file describe `REGISTRATION_PAGE_URL`.
-- [ ] Automated tests cover this behaviour.
+- [x] `POST /invitations` responds 201 with `id`, `code` and `expiresAt` for the administrator, 403 for an employee and 401 without a session.
+- [x] If `REGISTRATION_PAGE_URL` is set, the response also has a `link` with the code in the URL fragment. Otherwise there is no `link`. An invalid URL stops the server from starting.
+- [x] The code is a random secret as strong as a session token, and the database stores only its SHA-256 hash.
+- [x] `POST /register` with a valid code creates an employee, sets the session cookie and responds 201 with `id`, `username` and `role`.
+- [x] Registration cleans up sessions in the same way as login.
+- [x] A malformed body or a username or password that breaks the rules responds 400 and does not use up the invitation.
+- [x] An unknown, used or expired code responds with the same 403. The code is checked before the username.
+- [x] A taken username, compared case-insensitively, responds 409 and does not use up the invitation.
+- [x] An invitation works once, even with concurrent registrations, and expires after seven days.
+- [x] `POST /register` works without a session and with an invalid cookie.
+- [x] The README and the example environment file describe `REGISTRATION_PAGE_URL`.
+- [x] Automated tests cover this behaviour.
 
 ## How to verify
 
